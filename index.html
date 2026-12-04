@@ -526,7 +526,7 @@
 </div>
 <!-- a tap on a cartridge asks before it loads (2026-12-04); same faces as the card under the shelves -->
 <div id="ask"><div class="win" role="dialog" aria-modal="true" aria-labelledby="askT"><img class="ac" alt="" draggable="false"><p class="kind"></p><h1 id="askT"></h1><p class="tag"><span></span></p>
-  <div class="yn"><button type="button" data-a="y" class="on">Yes</button><button type="button" data-a="n">No</button></div></div></div>
+  <div class="yn"><button type="button" data-a="y" class="on">OK</button><button type="button" data-a="n">No</button></div></div></div>
 <div id="glitch" aria-hidden="true"><i></i><i></i><b></b></div>
 <audio id="bgm" src="audio/catchphrases-and-misunderstandings.mp3" loop preload="auto"></audio>
 <button id="snd" type="button" aria-label="Music off" title="Music: Odaroo — Catchphrases and Misunderstandings">
@@ -796,7 +796,7 @@
   }
   /* ⭐⭐ 2026-12-04 — A TAP ASKS (Odaroo: "when you click on a cartridge once… a little confirmation box… whenever the client
      says yes, we see the cartridge animation go down"). ask(i) lights the cartridge and opens #ask: its picture, its name,
-     "Open this cartridge?" typed a letter at a time, YES (chosen to begin with) and NO. YES → load(i, the picture's place).
+     "Insert cartridge?" typed a letter at a time (never "open": Odaroo, "we cannot open a cartridge"), OK (chosen to begin with) and NO. OK → load(i, the picture's place).
      NO, Escape or a tap outside the window closes it. ←/→ move the glove, Enter answers. A drag into the handheld and
      Enter on the shelf still load directly, with no question. */
   var asking = -1, askAt = 0, askIv = 0, askEl = $('ask');
@@ -805,7 +805,7 @@
   function ask(i) {
     if (loading || asking >= 0 || !G[i] || !carts[i]) return;
     select(i); asking = i; askAt = performance.now();
-    var g = G[i], q = askEl.querySelector('.tag span'), words = 'Open this cartridge?', n = 0;
+    var g = G[i], q = askEl.querySelector('.tag span'), words = 'Insert cartridge?', n = 0;
     askEl.querySelector('.ac').src = carts[i].querySelector('img').getAttribute('src');
     askEl.querySelector('.kind').textContent = g.kind || 'Game';
     askEl.querySelector('h1').textContent = g.title;
@@ -862,7 +862,7 @@
   /* ── TOUCH AND MOUSE. Touching a cartridge lights it; carrying it (a press that moves) lifts it, and letting go
      over the handheld loads it. A mouse lights whatever it rests on. A sideways swipe that starts off the shelves
      steps to the next cartridge. touch-action:none on the body keeps the browser's own swipe out of it.
-     ⭐ 2026-12-04: A TAP ON A CARTRIDGE ASKS "Open this cartridge?" (ask()), and YES loads it; the drag still works. ── */
+     ⭐ 2026-12-04: A TAP ON A CARTRIDGE ASKS "Insert cartridge?" (ask()), and OK loads it; the drag still works. ── */
   var holdT = 0, px0 = 0, py0 = 0, downT = 0, pid = null, downI = -1, vy = 0, lastY = 0, lastT = 0;
   var booting = function () { return !!(window.odaIntro && window.odaIntro.on); };   /* the boot sheet is up: the shelves are not there yet */
   function cartAt(x, y) {
