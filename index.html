@@ -212,6 +212,42 @@
   .cart.away { opacity: .14 !important; }
   .cart { touch-action: none; }
 
+  /* ⭐⭐ 2026-12-04 — A TAP ASKS, YES LOADS (Odaroo: "very complicated for people to drag and drop the cart… when you click
+     on a cartridge once, a little confirmation box… keep the same font… whenever the client says yes, we see the cartridge
+     animation go down, and then the rest of the animation happens"). #ask is a small window in the page's own faces (the
+     card's .kind / h1 / .tag): the cartridge, its name, one typed question, YES and NO with the pixel glove over the choice.
+     YES sends the picture in the window down into the bay (load(i, from)), turning once on the way. Dragging still works. */
+  #ask { position: fixed; inset: 0; z-index: 28; display: none; align-items: center; justify-content: center; background: #000000b8; touch-action: none; }
+  #ask.on { display: flex; animation: askDim .18s ease both; }
+  #ask.out { animation: askDim .2s ease reverse both; pointer-events: none; }
+  @keyframes askDim { from { opacity: 0; } to { opacity: 1; } }
+  #ask .win { position: relative; box-sizing: border-box; width: min(86vw, 430px); padding: clamp(18px, 3.4dvh, 30px) 16px clamp(16px, 3dvh, 26px); text-align: center;
+              background: #050409; border: 2px solid var(--c); box-shadow: 0 0 0 2px #000, 0 0 26px color-mix(in srgb, var(--c) 55%, #0000), inset 0 0 30px #0009;
+              animation: askOpen .26s steps(5) both; overflow: hidden; }
+  #ask .win::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, #0000 0 2px, #ffffff0d 2px 4px); }
+  #ask .win::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 22%; pointer-events: none; background: linear-gradient(#fff0, color-mix(in srgb, var(--c) 22%, #fff0), #fff0); animation: gbar 2.8s linear infinite; }
+  @keyframes askOpen { 0% { clip-path: inset(49% 0 49% 0); translate: -8px 0; } 40% { clip-path: inset(30% 0 34% 0); translate: 6px 0; } 70% { clip-path: inset(8% 0 12% 0); translate: -2px 0; } 100% { clip-path: inset(0); translate: 0 0; } }
+  #ask .ac { display: block; margin: 0 auto clamp(10px, 2dvh, 18px); width: clamp(84px, min(30vw, 17dvh), 150px); height: auto; aspect-ratio: 1; object-fit: contain; image-rendering: pixelated;
+             filter: drop-shadow(0 0 14px var(--c)); animation: askBob 1.8s ease-in-out infinite; }
+  @keyframes askBob { 0%, 100% { translate: 0 -3px; } 50% { translate: 0 4px; } }
+  #ask h1 { font-size: clamp(19px, min(6.2vw, 4dvh), 38px); }
+  #ask .tag { min-height: 1.1em; }
+  #ask .tag span::after { content: '\2588'; margin-left: 2px; color: var(--c); animation: askCur .7s steps(1) infinite; }
+  @keyframes askCur { 50% { opacity: 0; } }
+  #ask .yn { display: flex; justify-content: center; gap: clamp(14px, 5vw, 30px); margin-top: calc(clamp(34px, 6.5dvh, 56px) + 12px); }
+  #ask button { all: unset; position: relative; box-sizing: border-box; min-width: clamp(104px, 31vw, 150px); padding: .55em 0 .5em; cursor: pointer; text-align: center;
+                font: 700 clamp(15px, min(4.6vw, 3dvh), 22px)/1 var(--wide); letter-spacing: .14em; text-indent: .14em; text-transform: uppercase; color: #e2dbea; border: 2px solid #e2dbea66; }
+  #ask button.on { color: #050409; background: var(--c); border-color: var(--c); box-shadow: 0 0 18px color-mix(in srgb, var(--c) 70%, #0000); }
+  #ask button.on::before { content: ''; position: absolute; left: 50%; bottom: calc(100% + 9px); height: clamp(28px, 5.4dvh, 46px); aspect-ratio: 22 / 25; margin-left: calc(clamp(28px, 5.4dvh, 46px) * -.44);
+                           background: var(--glove) center / contain no-repeat; image-rendering: pixelated; filter: drop-shadow(0 0 5px #bfe6ffaa); animation: askPoint .9s cubic-bezier(.5, 0, .3, 1) infinite; }
+  @keyframes askPoint { 0%, 100% { translate: 0 -7px; } 45%, 60% { translate: 0 2px; } }
+  #ask.yes .win { animation: askYes .14s steps(1) 2; }
+  @keyframes askYes { 50% { filter: brightness(2.2); translate: 4px 0; } }
+  #ask.yes .ac { visibility: hidden; }
+  /* the cartridge leaving the window for the bay: one slow, turning descent (the drag's own seat is quick) */
+  #held.glide { transition: transform .56s cubic-bezier(.5, -.3, .3, 1); }
+  #held.glide .box { transition: transform .56s cubic-bezier(.4, 0, .2, 1); }
+
   /* THE LOOP BEHIND: a short, silent film of whatever is lit (its page scrolling, or the game being played), dim
      enough that the shelves stay the subject. One <video>, fetched only once a cartridge has stayed lit for a moment;
      not at all with Save-Data or reduced motion. (2026-10-28 took the old 23 MB of loops off for speed: these are
@@ -488,6 +524,9 @@
 </svg>
 <div id="hint"><span lang="ja">ここにドラッグ＆ドロップ</span><img alt="" width="22" height="25" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABYAAAAZCAYAAAA14t7uAAAAfElEQVR42mNgwAN4BST+k4IZiAEghd9+/CEJE2U4zQweWkFBjqEEDSfGUJgadBqnwcS6FJ/BGIaT4n2iDaYkTPGGM00MxmUoLG1S1bUwSVINxkgRuJILxQYjZ19yMwrRWZqUzEKSofjCn+SCh1iDGSgFowaPGkxchUqsRgD3l9vybAIeFwAAAABJRU5ErkJggg=="></div>
 </div>
+<!-- a tap on a cartridge asks before it loads (2026-12-04); same faces as the card under the shelves -->
+<div id="ask"><div class="win" role="dialog" aria-modal="true" aria-labelledby="askT"><img class="ac" alt="" draggable="false"><p class="kind"></p><h1 id="askT"></h1><p class="tag"><span></span></p>
+  <div class="yn"><button type="button" data-a="y" class="on">Yes</button><button type="button" data-a="n">No</button></div></div></div>
 <div id="glitch" aria-hidden="true"><i></i><i></i><b></b></div>
 <audio id="bgm" src="audio/catchphrases-and-misunderstandings.mp3" loop preload="auto"></audio>
 <button id="snd" type="button" aria-label="Music off" title="Music: Odaroo — Catchphrases and Misunderstandings">
@@ -559,7 +598,7 @@
     { slug: 'lunatide', href: '/lunatide/', title: 'LUNATIDE', tagline: 'A dream-wind platformer under a tidal moon.', color: '#7fd4ff', rating: '' },
     { slug: 'lusolaos', href: 'lusolaos/', title: 'LUSOLAOS', tagline: 'A river of painted tiles, from the Atlantic to the Mekong. Turn, swap, breathe. VR and AR inside.', color: '#7fb0ff', rating: '' },
     { slug: 'vrlabs', href: 'vrlabs/', title: 'VR LABS', tagline: 'Put on a headset: a lab of VR games you pick up with your hands. Moonrun, Moonstone Toss, Glove Range.', color: '#7fd4ff', rating: '' },
-    { slug: 'edgework', href: 'edgework/', title: 'EDGEWORK', tagline: 'Hold the blades back, press the seal, never touch an edge. 24 nights, one clock, one chance.', color: '#e1061b', rating: '16+' },
+    { slug: 'edgework', href: 'edgework/', title: 'EDGEWORK', tagline: 'Don\'t get cut :>', color: '#e1061b', rating: '16+' },
     { slug: 'chromeanimals', href: 'chromeanimals/', title: 'CHROME ANIMALS', tagline: 'A neon-noir massacre. One hit kills. Pick a mask.', color: '#ff2a6d', rating: '18+' }
   ];
   /* on the bare odaroo.co the games still open on play.odaroo.co, so a save lives in ONE place */
@@ -727,7 +766,7 @@
       var dx = x - (held._lx == null ? x : held._lx); held._lx = x;
       held._ry = Math.max(-38, Math.min(38, held._ry * 0.86 + dx * 1.5)); if (Math.abs(held._ry) < 14) held._ry += held._ry < 0 ? -1.2 : 1.2;
       lean(20, held._ry); held.style.setProperty('--lift', LIFT); held.classList.add('up');
-    } else { lean(0, 0); held.style.setProperty('--lift', 1); held.classList.remove('up'); }
+    } else if (!held._spin) { lean(0, 0); held.style.setProperty('--lift', 1); held.classList.remove('up'); }
     held._x = x; held._y = y; held.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) scale(' + (sc || 1) + ')';
   }
   function drop() {                              /* not in the handheld: back to its place on the shelf */
@@ -736,19 +775,62 @@
     h.classList.add('back'); h.classList.remove('up'); h.style.setProperty('--lift', 1); h.style.setProperty('--rx', '0deg'); h.style.setProperty('--ry', '0deg'); h.style.transform = 'translate3d(' + h._home.x.toFixed(1) + 'px,' + h._home.y.toFixed(1) + 'px,0) scale(1)';
     setTimeout(function () { if (carts[i]) carts[i].classList.remove('away'); if (h.parentNode) h.parentNode.removeChild(h); }, 270);
   }
-  function load(i) {                             /* into the bay, then the connection, then the link */
+  function load(i, from) {                       /* into the bay, then the connection, then the link. `from` = a rectangle the cartridge starts on (the window's picture, after YES) */
     if (loading || !G[i]) return; loading = true;
     if (!held || heldI !== i) { if (held) drop(); pick(i); held.getBoundingClientRect(); }
     var h = held, d = rectOf($('deck')), bay = Math.min(rectOf(document.querySelector('#deck svg')).w * 0.72, d.h * 0.95), sc = Math.max(0.3, Math.min(1.2, bay / h._home.w));
-    var x = d.x + d.w / 2 - h._home.w / 2, y = d.y + d.h * 0.2 - h._home.h * (1 - sc) / 2;
+    var x = d.x + d.w / 2 - h._home.w / 2, y = d.y + d.h * 0.2 - h._home.h * (1 - sc) / 2, over = d.y - h._home.h * sc * 0.55, T = 0;
     document.body.classList.remove('carry');
-    h._flat = true; h.classList.add('seat'); h.style.transformOrigin = '50% 0'; moveHeld(x, d.y - h._home.h * sc * 0.55, sc);
-    setTimeout(function () { h.classList.remove('seat'); h.classList.add('sunk'); moveHeld(x, y, sc); }, 270);
-    setTimeout(function () { chime('coin'); document.body.classList.add('glitch'); }, 560);
-    setTimeout(function () { chime('connect'); }, 560 + GLITCH_MS - 620);
-    setTimeout(function () { document.body.classList.add('gone'); }, 560 + GLITCH_MS - 420);
-    setTimeout(function () { play(i); left = true; setTimeout(function () { if (left && !wasHidden && !document.hidden) location.reload(); }, 12000); }, 560 + GLITCH_MS);
+    h._flat = true; h.style.transformOrigin = '50% 0';
+    if (from && from.w) {                        /* YES in the window: it leaves the window, turns once and comes down over the bay */
+      T = 520; h._spin = true;
+      moveHeld(from.x + from.w / 2 - h._home.w / 2, from.y, from.w / h._home.w); h.classList.add('up');
+      h.getBoundingClientRect();
+      setTimeout(function () { h.classList.add('glide'); h.style.setProperty('--ry', '360deg'); moveHeld(x, over, sc); }, 130);
+    } else { h.classList.add('seat'); moveHeld(x, over, sc); }
+    setTimeout(function () { h.classList.remove('seat'); h.classList.remove('glide'); h.classList.remove('up'); h.classList.add('sunk'); moveHeld(x, y, sc); }, T + 270);
+    setTimeout(function () { chime('coin'); document.body.classList.add('glitch'); }, T + 560);
+    setTimeout(function () { chime('connect'); }, T + 560 + GLITCH_MS - 620);
+    setTimeout(function () { document.body.classList.add('gone'); }, T + 560 + GLITCH_MS - 420);
+    setTimeout(function () { play(i); left = true; setTimeout(function () { if (left && !wasHidden && !document.hidden) location.reload(); }, 12000); }, T + 560 + GLITCH_MS);
   }
+  /* ⭐⭐ 2026-12-04 — A TAP ASKS (Odaroo: "when you click on a cartridge once… a little confirmation box… whenever the client
+     says yes, we see the cartridge animation go down"). ask(i) lights the cartridge and opens #ask: its picture, its name,
+     "Open this cartridge?" typed a letter at a time, YES (chosen to begin with) and NO. YES → load(i, the picture's place).
+     NO, Escape or a tap outside the window closes it. ←/→ move the glove, Enter answers. A drag into the handheld and
+     Enter on the shelf still load directly, with no question. */
+  var asking = -1, askAt = 0, askIv = 0, askEl = $('ask');
+  try { askEl.style.setProperty('--glove', 'url("' + document.querySelector('#hint img').getAttribute('src') + '")'); } catch (e) {}
+  function askPick(yes) { askEl.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', (b.dataset.a === 'y') === yes); }); }
+  function ask(i) {
+    if (loading || asking >= 0 || !G[i] || !carts[i]) return;
+    select(i); asking = i; askAt = performance.now();
+    var g = G[i], q = askEl.querySelector('.tag span'), words = 'Open this cartridge?', n = 0;
+    askEl.querySelector('.ac').src = carts[i].querySelector('img').getAttribute('src');
+    askEl.querySelector('.kind').textContent = g.kind || 'Game';
+    askEl.querySelector('h1').textContent = g.title;
+    q.textContent = ''; askPick(true);
+    askEl.classList.remove('out'); askEl.classList.remove('yes'); askEl.classList.add('on');
+    try { if (window.odaIntro && window.odaIntro.tick) window.odaIntro.tick(0); } catch (e) {}
+    clearInterval(askIv);
+    askIv = setInterval(function () { q.textContent = words.slice(0, ++n); if (n >= words.length) clearInterval(askIv); }, 26);
+  }
+  function answer(yes) {
+    if (asking < 0) return;
+    var i = asking; asking = -1; clearInterval(askIv);
+    if (!yes) { askEl.classList.add('out'); setTimeout(function () { if (asking < 0) { askEl.classList.remove('on'); askEl.classList.remove('out'); } }, 200); return; }
+    askPick(true);
+    var r = rectOf(askEl.querySelector('.ac'));
+    try { if (window.odaIntro && window.odaIntro.tick) window.odaIntro.tick(7); } catch (e) {}
+    load(i, r); askEl.classList.add('yes');
+    setTimeout(function () { askEl.classList.add('out'); }, 230);
+    setTimeout(function () { askEl.classList.remove('on'); askEl.classList.remove('out'); askEl.classList.remove('yes'); }, 440);
+  }
+  askEl.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('button');
+    if (b) { answer(b.dataset.a === 'y'); return; }
+    if (!(e.target.closest && e.target.closest('.win')) && performance.now() - askAt > 350) answer(false);   /* outside the window = no */
+  });
   /* ⭐ 2026-11-27 — BACK FROM A LINK ALWAYS FINDS THE PAGE AGAIN (Odaroo: "if you press back… you're not able to go back to the
      website… like we have the Odaroo logo again, and then we have the games"). On a phone an outlet's link is often taken by
      its APP: this page is never unloaded, it just sits behind the app, collapsed (body.gone) and deaf (`loading`). `pageshow`
@@ -780,7 +862,7 @@
   /* ── TOUCH AND MOUSE. Touching a cartridge lights it; carrying it (a press that moves) lifts it, and letting go
      over the handheld loads it. A mouse lights whatever it rests on. A sideways swipe that starts off the shelves
      steps to the next cartridge. touch-action:none on the body keeps the browser's own swipe out of it.
-     ⚠ A TAP NO LONGER OPENS ANYTHING, and there is no button: the handheld is the only door (plus Enter). ── */
+     ⭐ 2026-12-04: A TAP ON A CARTRIDGE ASKS "Open this cartridge?" (ask()), and YES loads it; the drag still works. ── */
   var holdT = 0, px0 = 0, py0 = 0, downT = 0, pid = null, downI = -1, vy = 0, lastY = 0, lastT = 0;
   var booting = function () { return !!(window.odaIntro && window.odaIntro.on); };   /* the boot sheet is up: the shelves are not there yet */
   function cartAt(x, y) {
@@ -788,7 +870,7 @@
     return hit ? +hit.dataset.i : -1;
   }
   function onDown(e) {
-    if (booting() || loading || pid !== null) return;
+    if (booting() || loading || pid !== null || asking >= 0) return;
     if (e.target.closest && e.target.closest('#snd')) return;
     askTilt();
     pid = e.pointerId; px0 = e.clientX; py0 = lastY = e.clientY; downT = lastT = performance.now(); vy = 0;
@@ -811,9 +893,11 @@
     if (held) {
       var d = $('deck').getBoundingClientRect(), cy = held._y + held._home.h / 2, reach = d.top - (held._home.y + held._home.h / 2);
       /* in: its middle has reached the handheld, or it was thrown downward and is already most of the way there */
-      if (cy >= d.top - held._home.h * 0.25 || (vy > 0.9 && dy > reach * 0.45)) load(heldI); else drop();
+      if (cy >= d.top - held._home.h * 0.25 || (vy > 0.9 && dy > reach * 0.45)) load(heldI);
+      else { var hi = heldI; drop(); if (Math.hypot(dx, dy) < 12) ask(hi); }   /* held but never carried: that was a (slow) tap */
       return;
     }
+    if (downI >= 0 && Math.hypot(dx, dy) < 12) { ask(downI); return; }   /* a tap on a cartridge asks before it loads (2026-12-04) */
     if (downI < 0 && Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.3) select(front + (dx < 0 ? 1 : -1));   /* a swipe */
   }
   addEventListener('pointerdown', onDown);
@@ -821,19 +905,27 @@
   addEventListener('pointerup', onUp);
   addEventListener('pointercancel', function (e) { if (e.pointerId === pid) { pid = null; clearTimeout(holdT); if (held && !loading) drop(); } });
   addEventListener('pointerover', function (e) {
-    if (e.pointerType !== 'mouse' || booting() || pid !== null || loading) return;
+    if (e.pointerType !== 'mouse' || booting() || pid !== null || loading || asking >= 0) return;
     var c = e.target.closest && e.target.closest('.cart'); if (c) select(+c.dataset.i);
   });
   document.addEventListener('touchmove', function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
   var wheelT = 0;
   addEventListener('wheel', function (e) {                       /* a trackpad or mouse wheel steps along too */
-    if (booting() || loading) return;
+    if (booting() || loading || asking >= 0) return;
     var d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY, t = performance.now();
     if (Math.abs(d) < 8 || t - wheelT < 260) return;
     wheelT = t; select(front + (d > 0 ? 1 : -1));
   }, { passive: true });
   document.addEventListener('keydown', function (e) {
     if (!N || loading) return;
+    if (asking >= 0) {                           /* the question is up: the keys answer it */
+      var onY = askEl.querySelector('button.on').dataset.a === 'y';
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Tab' || /^[adAD]$/.test(e.key)) { e.preventDefault(); askPick(!onY); }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); answer(onY); }
+      else if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); answer(false); }
+      else if (/^[yY]$/.test(e.key)) answer(true); else if (/^[nN]$/.test(e.key)) answer(false);
+      return;
+    }
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { e.preventDefault(); select(front - 1); }
     else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { e.preventDefault(); select(front + 1); }
     else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { e.preventDefault(); vert(-1); }
