@@ -554,7 +554,7 @@
     lunatide:      { cart: 'art/cart-lunatide.png' },
     chromeanimals: { cart: 'art/cart-chromeanimals.png' },
     vrlabs:        { cart: 'art/cart-vrlabs.png' },        /* the regular cartridge, a Steam Frame-style headset silhouette inside (tools/make-vrlabs-art.cjs) */
-    lusolaos:      { cart: 'art/cart-lusolaos.png' },      /* the regular cartridge, the tile flower inside (tools/make-lusolaos-art.cjs) */
+    lusolao:       { cart: 'art/cart-lusolao.png' },       /* the regular cartridge, the tile flower inside (tools/make-lusolao-art.cjs) */
     edgework:      { cart: 'art/cart-edgework.png' }       /* the regular cartridge, a dagger inside (tools/make-edgework-art.cjs) */
   };
   /* ⭐⭐⭐ 2026-11-26 — THE TOP SHELF: ODAROO'S OUTLETS, IN THIS ORDER (Odaroo: "four cartridges that you see on top…
@@ -577,7 +577,7 @@
     lunatide:      ['A dream-wind platformer', 'under a tidal moon.'],
     chromeanimals: ['A neon-noir massacre.', 'One hit kills. Pick a mask.'],
     vrlabs:        ['Put on a headset.', 'A lab of games for your hands.'],
-    lusolaos:      ['A river of painted tiles.', 'Turn, swap, breathe.'],
+    lusolao:       ['A river of painted tiles.', 'Turn, swap, breathe.'],
     edgework:      ['Hold the blades. Press the seal.', 'Never touch an edge.']
   };
   function twoLines(t) {
@@ -588,7 +588,7 @@
   }
   /* THE LOOPS BEHIND (art/loop-<slug>.mp4): only the cartridges listed here have one. A square, silent, 5-10 second
      film that loops without a seam (tools/arcade-rec/loops.mjs makes the games', outlet-loops.mjs Twitch's and SoundCloud's). */
-  var LOOPS = ['youtube', 'twitch', 'bandcamp', 'soundcloud', 'discord', 'inkville', 'lunatide', 'chromeanimals', 'vrlabs', 'lusolaos', 'edgework'];
+  var LOOPS = ['youtube', 'twitch', 'bandcamp', 'soundcloud', 'discord', 'inkville', 'lunatide', 'chromeanimals', 'vrlabs', 'lusolao', 'edgework'];
   /* ⭐ 2026-11-26 (night) THE ORDER IS ODAROO'S NOW, not the order they were made: Inkville · Lunatide · Lusolaos · VR Labs ·
      Edgework · Chrome Animals (the `order` in each play/<game>/game.json; this list mirrors it).
      (Was:) THE BOTTOM SHELF: the games in the order they were made, Inkville first and Edgework last. games.json (the
@@ -596,7 +596,7 @@
   var FALLBACK = [
     { slug: 'inkville', href: 'inkville/', title: 'INKVILLE', tagline: 'A rubberhose rumble. Collect the acts, play the arcade, battle online.', color: '#ffd76a', rating: '' },
     { slug: 'lunatide', href: '/lunatide/', title: 'LUNATIDE', tagline: 'A dream-wind platformer under a tidal moon.', color: '#7fd4ff', rating: '' },
-    { slug: 'lusolaos', href: 'lusolaos/', title: 'LUSOLAO', tagline: 'A river of painted tiles, from the Atlantic to the Mekong. Turn, swap, breathe. VR and AR inside.', color: '#7fb0ff', rating: '' },
+    { slug: 'lusolao', href: 'lusolao/', title: 'LUSOLAO', tagline: 'A river of painted tiles, from the Atlantic to the Mekong. Turn, swap, breathe. VR and AR inside.', color: '#7fb0ff', rating: '' },
     { slug: 'vrlabs', href: 'vrlabs/', title: 'VR LABS', tagline: 'Put on a headset: a lab of VR games you pick up with your hands. Moonrun, Moonstone Toss, Glove Range.', color: '#7fd4ff', rating: '' },
     { slug: 'edgework', href: 'edgework/', title: 'EDGEWORK', tagline: 'Don\'t get cut :>', color: '#e1061b', rating: '16+' },
     { slug: 'chromeanimals', href: 'chromeanimals/', title: 'CHROME ANIMALS', tagline: 'A neon-noir massacre. One hit kills. Pick a mask.', color: '#ff2a6d', rating: '18+' }
