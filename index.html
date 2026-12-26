@@ -90,14 +90,14 @@
     --gap: clamp(6px, 1.6vw, 16px);
     /* an upright screen: five outlets across, the games three across (two rows of three) */
     --oc: min(calc((100vw - 44px - 4 * var(--gap)) / 5), 10.1dvh, 132px);
-    --gz: min(calc((100vw - 44px - 2 * var(--gap)) / 3), 10.1dvh, 132px);
+    --gz: min(calc((100vw - 44px - 3 * var(--gap)) / 4), 10.1dvh, 132px);
     --deck: clamp(46px, 12.5dvh, 112px);
-    --gcols: 3;
+    --gcols: 4; /* seven games since Musicovery (2026-12-26): four and three upright, seven in a row sideways */
     color-scheme: dark;
   }
   /* a sideways or desktop screen: the games stand in ONE row, in order */
   @media (min-aspect-ratio: 1/1) {
-    :root { --oc: min(calc((100vw - 44px - 5 * var(--gap)) / 6), 13dvh, 124px); --gz: var(--oc); --gcols: 6; }
+    :root { --oc: min(calc((100vw - 44px - 6 * var(--gap)) / 7), 13dvh, 124px); --gz: var(--oc); --gcols: 7; }
   }
   html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #000; color: var(--ink); }
   body { height: 100dvh; display: flex; flex-direction: column; -webkit-tap-highlight-color: transparent; font-family: var(--wide);
@@ -121,7 +121,7 @@
               letter-spacing: .3em; text-transform: uppercase; color: var(--muted); }
   .row { display: grid; gap: var(--gap); justify-content: center; }
   #rowOut { --cart: var(--oc); grid-template-columns: repeat(5, var(--cart)); }
-  #rowGames { --cart: var(--gz); grid-template-columns: repeat(var(--gcols), var(--cart)); }
+  #rowGames { --cart: var(--gz); grid-template-columns: repeat(var(--gcols), var(--cart)); justify-content: center; }
 
   /* a cartridge. The lit one (.sel) is full strength, a size up, glowing in its own colour; the rest stand back. */
   .cart { position: relative; width: var(--cart); height: var(--cart); cursor: pointer; opacity: .62;
@@ -299,7 +299,7 @@
   @media (max-aspect-ratio: 999/1000) {
     :root { --gap: max(6px, 1.6vw); --air: 3.4dvh;
             --oc: min(calc((100vw - 24px - 4 * var(--gap)) / 5), 10.6dvh);
-            --gz: min(calc((100vw - 44px - 2 * var(--gap)) / 3), 10.7dvh);
+            --gz: min(calc((100vw - 44px - 3 * var(--gap)) / 4), 10.7dvh);
             --deck: max(46px, 12.5dvh); }
     #orbit { padding-left: 12px; padding-right: 12px; gap: max(6px, 1.2dvh); }
     .shelf { gap: max(5px, 1.2dvh); }
@@ -555,7 +555,8 @@
     chromeanimals: { cart: 'art/cart-chromeanimals.png' },
     vrlabs:        { cart: 'art/cart-vrlabs.png' },        /* the regular cartridge, a Steam Frame-style headset silhouette inside (tools/make-vrlabs-art.cjs) */
     lusolao:       { cart: 'art/cart-lusolao.png' },       /* the regular cartridge, the tile flower inside (tools/make-lusolao-art.cjs) */
-    edgework:      { cart: 'art/cart-edgework.png' }       /* the regular cartridge, a dagger inside (tools/make-edgework-art.cjs) */
+    edgework:      { cart: 'art/cart-edgework.png' },      /* the regular cartridge, a dagger inside (tools/make-edgework-art.cjs) */
+    musicovery:    { cart: 'art/cart-musicovery.png' }      /* the regular cartridge, WAX the bottle inside (tools/make-musicovery-art.cjs) */
   };
   /* ⭐⭐⭐ 2026-11-26 — THE TOP SHELF: ODAROO'S OUTLETS, IN THIS ORDER (Odaroo: "four cartridges that you see on top…
      YouTube and a Twitch cartridge… a Bandcamp as well as a SoundCloud… the Discord cartridge last to connect as my
@@ -578,7 +579,8 @@
     chromeanimals: ['A neon-noir massacre.', 'One hit kills. Pick a mask.'],
     vrlabs:        ['Put on a headset.', 'A lab of games for your hands.'],
     lusolao:       ['A river of painted tiles.', 'Turn, swap, breathe.'],
-    edgework:      ['Hold the blades. Press the seal.', 'Never touch an edge.']
+    edgework:      ['Hold the blades. Press the seal.', 'Never touch an edge.'],
+    musicovery:    ['Move with the music.', 'Two timelines, one song.']
   };
   function twoLines(t) {
     t = String(t || '').trim(); if (!t) return ['', ''];
@@ -588,7 +590,7 @@
   }
   /* THE LOOPS BEHIND (art/loop-<slug>.mp4): only the cartridges listed here have one. A square, silent, 5-10 second
      film that loops without a seam (tools/arcade-rec/loops.mjs makes the games', outlet-loops.mjs Twitch's and SoundCloud's). */
-  var LOOPS = ['youtube', 'twitch', 'bandcamp', 'soundcloud', 'discord', 'inkville', 'lunatide', 'chromeanimals', 'vrlabs', 'lusolao', 'edgework'];
+  var LOOPS = ['youtube', 'twitch', 'bandcamp', 'soundcloud', 'discord', 'inkville', 'lunatide', 'chromeanimals', 'vrlabs', 'lusolao', 'edgework', 'musicovery'];
   /* ⭐ 2026-11-26 (night) THE ORDER IS ODAROO'S NOW, not the order they were made: Inkville · Lunatide · Lusolaos · VR Labs ·
      Edgework · Chrome Animals (the `order` in each play/<game>/game.json; this list mirrors it).
      (Was:) THE BOTTOM SHELF: the games in the order they were made, Inkville first and Edgework last. games.json (the
@@ -599,7 +601,8 @@
     { slug: 'lusolao', href: 'lusolao/', title: 'LUSOLAO', tagline: 'A river of painted tiles, from the Atlantic to the Mekong. Turn, swap, breathe. VR and AR inside.', color: '#7fb0ff', rating: '' },
     { slug: 'vrlabs', href: 'vrlabs/', title: 'VR LABS', tagline: 'Put on a headset: a lab of VR games you pick up with your hands. Moonrun, Moonstone Toss, Glove Range.', color: '#7fd4ff', rating: '' },
     { slug: 'edgework', href: 'edgework/', title: 'EDGEWORK', tagline: 'Don\'t get cut :>', color: '#e1061b', rating: '16+' },
-    { slug: 'chromeanimals', href: 'chromeanimals/', title: 'CHROME ANIMALS', tagline: 'A neon-noir massacre. One hit kills. Pick a mask.', color: '#ff2a6d', rating: '18+' }
+    { slug: 'chromeanimals', href: 'chromeanimals/', title: 'CHROME ANIMALS', tagline: 'A neon-noir massacre. One hit kills. Pick a mask.', color: '#ff2a6d', rating: '18+' },
+    { slug: 'musicovery', href: 'musicovery/', title: 'MUSICOVERY', tagline: 'A world that moves with the song. Cut the notes, or run and jump. No controllers needed. VR if there is a headset.', color: '#3df5d0', rating: '' }
   ];
   /* on the bare odaroo.co the games still open on play.odaroo.co, so a save lives in ONE place */
   var BARE = /^(www\.)?odaroo\.co$/i.test(location.hostname);
