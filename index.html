@@ -81,14 +81,14 @@
      Still plain black behind, still no invented artwork (the cartridges are the games' own icons and the brands'
      real logos), still one small speaker in the corner. The element keeps the id "orbit" ON PURPOSE: the arcade's
      offline worker (sw.js, and older copies of it on phones) only trusts a page that names it. */
-  /* EVERY FACE THIS PAGE SHIPS IS OUR OWN (2026-12-26): Oda Wide, Oda Dot, Oda Dot Narrow and Oda Pixel, drawn by
-     Odaroo & Co. (tools/oda-type/: pixel.py and display.py build the files in fonts/; copy them over after a change). */
-  @font-face { font-family: 'Oda Wide'; font-weight: 400; src: url('fonts/oda-wide-regular.woff2') format('woff2'); font-display: swap; }
-  @font-face { font-family: 'Oda Wide'; font-weight: 700; src: url('fonts/oda-wide-bold.woff2') format('woff2'); font-display: swap; }
-  @font-face { font-family: 'Oda Dot Narrow'; src: url('fonts/oda-dot-narrow-arcade.woff2') format('woff2'); font-display: swap; }
+  /* THE FACES (Odaroo, 2026-12-27: the originals are back). Syncopate, VT323 and DotGothic16 are free fonts, and each one's licence sits beside it in fonts/:
+     the two always travel together. The pixel letters (Oda Pixel) are our own drawing (tools/oda-type/pixel.py). */
+  @font-face { font-family: 'Syncopate'; font-weight: 400; src: url('fonts/Syncopate-Regular.woff2') format('woff2'); font-display: swap; }
+  @font-face { font-family: 'Syncopate'; font-weight: 700; src: url('fonts/Syncopate-Bold.woff2') format('woff2'); font-display: swap; }
+  @font-face { font-family: 'VT323'; src: url('fonts/VT323-Regular.woff2') format('woff2'); font-display: swap; }
   :root {
     --ink: #f3eee6; --muted: #a49db0; --c: #ff3d3d;
-    --wide: 'Oda Wide', 'Helvetica Neue', Arial, sans-serif; --mono: 'Oda Dot Narrow', 'Courier New', monospace;
+    --wide: 'Syncopate', 'Helvetica Neue', Arial, sans-serif; --mono: 'VT323', 'Courier New', monospace;
     --gap: clamp(6px, 1.6vw, 16px);
     /* an upright screen: five outlets across, the games three across (two rows of three) */
     --oc: min(calc((100vw - 44px - 4 * var(--gap)) / 5), 10.1dvh, 132px);
@@ -196,14 +196,14 @@
   /* THE SIGN OVER THE BAY (Odaroo, 2026-11-26, later: "a rubber hose hand glove pointing down… on top of the glove, the
      Japanese equivalent of drag and drop here. Don't include any English wording"). This REVERSES the same day's "no
      words, no arrow": Japanese only, and the glove. It bobs on its own HTML box (translate), never inside the svg. */
-  @font-face { font-family: 'Oda Dot'; src: url('fonts/oda-dot-arcade.woff2') format('woff2'); font-display: swap; }   /* only this sign's letters */
+  @font-face { font-family: 'ODHint'; src: url('fonts/DotGothic16-hint.woff2') format('woff2'); font-display: swap; }   /* only this sign's letters */
   /* ⭐ 2026-11-26 (evening) — THE GLOVE IS ABOVE THE CONSOLE NOW, NOT IN IT (Odaroo: "put it above the actual console so we
      see that we have to drag and drop. Some people didn't know… too complicated for the non-gamer… on top of the console,
      pointing down and animated"). It stands over the bay with the sign over it, and PRESSES DOWN toward the bay and
      comes back, again and again (hintBob). #deck's margin-top is the room it stands in. */
   #hint { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + var(--deck) + 5px); width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
           pointer-events: none; transition: opacity .25s; }
-  #hint span { white-space: nowrap; font-family: 'Oda Dot', sans-serif; font-size: clamp(11px, 1.9dvh, 15px); letter-spacing: .12em;
+  #hint span { white-space: nowrap; font-family: 'ODHint', 'DotGothic16', sans-serif; font-size: clamp(11px, 1.9dvh, 15px); letter-spacing: .12em;
                color: #f4f8ff; text-shadow: 0 0 6px #bfe6ffaa, 0 0 2px #000, 0 1px 0 #000; margin-bottom: 9px; }
   #hint img { display: block; height: calc(var(--deck) * .46); width: auto; aspect-ratio: 22 / 25; image-rendering: pixelated; filter: drop-shadow(0 0 5px #bfe6ffaa); animation: hintBob 1.5s cubic-bezier(.5, 0, .3, 1) infinite; }
   @keyframes hintBob { 0%, 100% { translate: 0 -5px; } 42%, 58% { translate: 0 calc(var(--deck) * .17); } }
@@ -232,7 +232,7 @@
   #ask .ac { display: block; margin: 0 auto clamp(10px, 2dvh, 18px); width: clamp(84px, min(30vw, 17dvh), 150px); height: auto; aspect-ratio: 1; object-fit: contain; image-rendering: pixelated;
              filter: drop-shadow(0 0 14px var(--c)); animation: askBob 1.8s ease-in-out infinite; }
   @keyframes askBob { 0%, 100% { translate: 0 -3px; } 50% { translate: 0 4px; } }
-  #ask h1 { font-size: clamp(19px, min(6.2vw, 4dvh), 38px); letter-spacing: .07em; }   /* a hair closer than the card's, so CHROME ANIMALS stays on one line in the window at 1280x720 */
+  #ask h1 { font-size: clamp(19px, min(6.2vw, 4dvh), 38px); }
   #ask .tag { min-height: 1.1em; }
   #ask .tag span::after { content: '\2588'; margin-left: 2px; color: var(--c); animation: askCur .7s steps(1) infinite; }
   @keyframes askCur { 50% { opacity: 0; } }
