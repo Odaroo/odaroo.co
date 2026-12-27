@@ -81,12 +81,14 @@
      Still plain black behind, still no invented artwork (the cartridges are the games' own icons and the brands'
      real logos), still one small speaker in the corner. The element keeps the id "orbit" ON PURPOSE: the arcade's
      offline worker (sw.js, and older copies of it on phones) only trusts a page that names it. */
-  @font-face { font-family: 'Syncopate'; font-weight: 400; src: url('fonts/Syncopate-Regular.woff2') format('woff2'); font-display: swap; }
-  @font-face { font-family: 'Syncopate'; font-weight: 700; src: url('fonts/Syncopate-Bold.woff2') format('woff2'); font-display: swap; }
-  @font-face { font-family: 'VT323'; src: url('fonts/VT323-Regular.woff2') format('woff2'); font-display: swap; }
+  /* EVERY FACE THIS PAGE SHIPS IS OUR OWN (2026-12-26): Oda Wide, Oda Dot, Oda Dot Narrow and Oda Pixel, drawn by
+     Odaroo & Co. (tools/oda-type/: pixel.py and display.py build the files in fonts/; copy them over after a change). */
+  @font-face { font-family: 'Oda Wide'; font-weight: 400; src: url('fonts/oda-wide-regular.woff2') format('woff2'); font-display: swap; }
+  @font-face { font-family: 'Oda Wide'; font-weight: 700; src: url('fonts/oda-wide-bold.woff2') format('woff2'); font-display: swap; }
+  @font-face { font-family: 'Oda Dot Narrow'; src: url('fonts/oda-dot-narrow-arcade.woff2') format('woff2'); font-display: swap; }
   :root {
     --ink: #f3eee6; --muted: #a49db0; --c: #ff3d3d;
-    --wide: 'Syncopate', 'Helvetica Neue', Arial, sans-serif; --mono: 'VT323', 'Courier New', monospace;
+    --wide: 'Oda Wide', 'Helvetica Neue', Arial, sans-serif; --mono: 'Oda Dot Narrow', 'Courier New', monospace;
     --gap: clamp(6px, 1.6vw, 16px);
     /* an upright screen: five outlets across, the games three across (two rows of three) */
     --oc: min(calc((100vw - 44px - 4 * var(--gap)) / 5), 10.1dvh, 132px);
@@ -111,7 +113,7 @@
      logo, on top"). The nine tiles O D A / R O O / & C O. as the boot leaves them (the O diagonal lit), small and still. */
   #mast { text-align: center; line-height: 1; margin-bottom: clamp(4px, 1dvh, 18px); }
   #mark { --mt: clamp(27px, 5.75dvh, 52px); display: inline-grid; grid-template-columns: repeat(3, var(--mt)); grid-auto-rows: var(--mt);
-          gap: calc(var(--mt) * .14); font-family: 'ODPixel', 'Courier New', monospace; }
+          gap: calc(var(--mt) * .14); font-family: 'Oda Pixel', 'Courier New', monospace; }
   #mark b { position: relative; box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #0d1018;
             border: max(1px, calc(var(--mt) * .08)) solid #eef2f8; color: #eef2f8; font-weight: 400; font-size: calc(var(--mt) * .48); line-height: 1; }
   #mark b.o { background: #eef2f8; color: #0d1018; }
@@ -137,7 +139,7 @@
               filter: drop-shadow(0 0 calc(var(--cart) * .05) color-mix(in srgb, var(--gc, #fff) 50%, transparent)); }
   .cart.sel img { filter: drop-shadow(0 0 calc(var(--cart) * .1) var(--gc, #fff)); }
   .cart img.blend { mix-blend-mode: screen; filter: none; }
-  /* AFTER THE BOOT THE CARTRIDGES LAND ONE BY ONE (2026-10-13, a Mario All-Stars select screen), now in reading
+  /* AFTER THE BOOT THE CARTRIDGES LAND ONE BY ONE (2026-10-13, a select screen), now in reading
      order: the outlets left to right, then the games oldest first. body.ringwait hides everything under the boot;
      body.ringin drops each cartridge in on its own beat (--k), then the card arrives. The img is what animates
      (scale/opacity) — .cart's own scale is the lit one's and .bob's translate/rotate the float. */
@@ -162,8 +164,8 @@
   .tag span { display: block; white-space: nowrap; }
   .tag .rt { display: inline-block; margin-left: 8px; padding: 0 5px; border: 1px solid var(--c); color: var(--c); font-size: .85em; line-height: 1.2; }
 
-  /* ⭐⭐⭐ 2026-11-26 (later) — THE HANDHELD: THE BACK OF A GAME BOY, AND THE CARTRIDGE GOES IN IT (Odaroo: "remove the
-     button… the back of a Game Boy in the same silhouette design, the neon white contour… press and hold the cartridge
+  /* ⭐⭐⭐ 2026-11-26 (later) — THE HANDHELD: ITS BACK, AND THE CARTRIDGE GOES IN IT (Odaroo: "remove the
+     button… the back of a [handheld] in the same silhouette design, the neon white contour… press and hold the cartridge
      to swipe it down. Only when it swipes down does the screen start glitching… as if everything's connecting… then
      redirect… Don't have anything that says drag and drop. Make it intuitive"). Only its top edge and cartridge bay
      show, rising from the foot of the screen. NO WORDS, no arrow: the bay breathes, and brightens while a cartridge
@@ -194,14 +196,14 @@
   /* THE SIGN OVER THE BAY (Odaroo, 2026-11-26, later: "a rubber hose hand glove pointing down… on top of the glove, the
      Japanese equivalent of drag and drop here. Don't include any English wording"). This REVERSES the same day's "no
      words, no arrow": Japanese only, and the glove. It bobs on its own HTML box (translate), never inside the svg. */
-  @font-face { font-family: 'ODHint'; src: url('fonts/DotGothic16-hint.woff2') format('woff2'); font-display: swap; }
+  @font-face { font-family: 'Oda Dot'; src: url('fonts/oda-dot-arcade.woff2') format('woff2'); font-display: swap; }   /* only this sign's letters */
   /* ⭐ 2026-11-26 (evening) — THE GLOVE IS ABOVE THE CONSOLE NOW, NOT IN IT (Odaroo: "put it above the actual console so we
      see that we have to drag and drop. Some people didn't know… too complicated for the non-gamer… on top of the console,
      pointing down and animated"). It stands over the bay with the sign over it, and PRESSES DOWN toward the bay and
      comes back, again and again (hintBob). #deck's margin-top is the room it stands in. */
   #hint { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + var(--deck) + 5px); width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
           pointer-events: none; transition: opacity .25s; }
-  #hint span { white-space: nowrap; font-family: 'ODHint', 'DotGothic16', sans-serif; font-size: clamp(11px, 1.9dvh, 15px); letter-spacing: .12em;
+  #hint span { white-space: nowrap; font-family: 'Oda Dot', sans-serif; font-size: clamp(11px, 1.9dvh, 15px); letter-spacing: .12em;
                color: #f4f8ff; text-shadow: 0 0 6px #bfe6ffaa, 0 0 2px #000, 0 1px 0 #000; margin-bottom: 9px; }
   #hint img { display: block; height: calc(var(--deck) * .46); width: auto; aspect-ratio: 22 / 25; image-rendering: pixelated; filter: drop-shadow(0 0 5px #bfe6ffaa); animation: hintBob 1.5s cubic-bezier(.5, 0, .3, 1) infinite; }
   @keyframes hintBob { 0%, 100% { translate: 0 -5px; } 42%, 58% { translate: 0 calc(var(--deck) * .17); } }
@@ -230,7 +232,7 @@
   #ask .ac { display: block; margin: 0 auto clamp(10px, 2dvh, 18px); width: clamp(84px, min(30vw, 17dvh), 150px); height: auto; aspect-ratio: 1; object-fit: contain; image-rendering: pixelated;
              filter: drop-shadow(0 0 14px var(--c)); animation: askBob 1.8s ease-in-out infinite; }
   @keyframes askBob { 0%, 100% { translate: 0 -3px; } 50% { translate: 0 4px; } }
-  #ask h1 { font-size: clamp(19px, min(6.2vw, 4dvh), 38px); }
+  #ask h1 { font-size: clamp(19px, min(6.2vw, 4dvh), 38px); letter-spacing: .07em; }   /* a hair closer than the card's, so CHROME ANIMALS stays on one line in the window at 1280x720 */
   #ask .tag { min-height: 1.1em; }
   #ask .tag span::after { content: '\2588'; margin-left: 2px; color: var(--c); animation: askCur .7s steps(1) infinite; }
   @keyframes askCur { 50% { opacity: 0; } }
@@ -336,15 +338,14 @@
          width: 40px; height: 40px; display: grid; place-items: center; cursor: pointer; opacity: .55; transition: opacity .2s; color: var(--ink); }
   #snd:hover, #snd:focus-visible { opacity: 1; }
   #snd:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; border-radius: 50%; }
-  #snd svg { width: 22px; height: 22px; }
+  #snd svg { width: 24px; height: 24px; }   /* our own pixel speaker, drawn on 24 squares: one square, one pixel */
   #snd .x { display: none; } #snd.off .x { display: inline; } #snd.off .w { display: none; }
 
   /* THE BOOT (2026-10-13): the Odaroo & Co. cartridge, the same sheet as Lunatide's and Chrome Animals'
      (their #intro styles, copied). It is in the page from the first paint, so nothing shows before it. */
-  @font-face { font-family: 'ODPixel'; src: url('fonts/PressStart2P-Regular.woff2') format('woff2'); font-display: block; }
-  @font-face { font-family: 'ODJp'; src: url('fonts/DotGothic16-intro.woff2') format('woff2'); font-display: swap; }  /* only タップしてロード */
+  @font-face { font-family: 'Oda Pixel'; src: url('fonts/oda-pixel-arcade.woff2') format('woff2'); font-display: block; }
 #intro { --ibs: 1; position: fixed; inset: 0; z-index: 60; display: flex; background: #000; overflow: hidden; touch-action: none;
-  align-items: center; justify-content: center; font-family: 'ODPixel', 'Courier New', monospace; }
+  align-items: center; justify-content: center; font-family: 'Oda Pixel', 'Courier New', monospace; }
 #intro::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .6s; background: repeating-linear-gradient(0deg, #0000 0 2px, #ffffff0d 2px 4px); }
 #intro:has(#introCard)::before { opacity: .6; }   /* pure black for the first second; the scanlines come with the squares */
 #intro.fadeout { animation: introFade 1s ease-in forwards; pointer-events: none; }
@@ -426,7 +427,7 @@
   function tone(f, t0, dur, type, vol) { if (ac && ac.state === 'running') voice(ac, ac.currentTime, f, t0, dur, type, vol); }
   var NOTES = {
     connect: [[1318.5, 0, 0.16, 'triangle', 0.16], [1975.5, 0.075, 0.9, 'triangle', 0.15], [3951, 0.075, 0.6, 'sine', 0.05], [2637, 0.16, 0.7, 'sine', 0.05]],
-    coin: [[987.77, 0, 0.09, 'square', 0.12], [1318.5, 0.08, 0.5, 'square', 0.11], [2637, 0.08, 0.34, 'sine', 0.04]]
+    coin: [[783.99, 0, 0.11, 'triangle', 0.14], [1174.66, 0.07, 0.13, 'square', 0.07], [1479.98, 0.14, 0.52, 'triangle', 0.14], [1479.98, 0.14, 0.42, 'square', 0.037], [2959.96, 0.14, 0.34, 'sine', 0.033]]
   };
   var WAV = {};
   function wavURL(buf) {
@@ -516,7 +517,7 @@
   <section class="shelf" aria-label="The games, oldest first"><h2>Media</h2><div class="row" id="rowGames"></div></section>
 </main>
 <div id="info"></div>
-<!-- the handheld: the SAME Game Boy as the games' boot screens (intro.js .ib-gb, its back face), top part only: body, the cartridge bay (.bay) and its lip. The Japanese sign and the pixel glove over the bay (#hint). -->
+<!-- the handheld: the SAME handheld as the games' boot screens (intro.js .ib-gb, its back face), top part only: body, the cartridge bay (.bay) and its lip. The Japanese sign and the pixel glove over the bay (#hint). -->
 <div id="deck" aria-hidden="true"><svg viewBox="0 0 60 46">
   <rect x="4" y="2" width="52" height="92" rx="2"/>
   <rect class="bay" x="15" y="16" width="30" height="60"/>
@@ -530,8 +531,8 @@
 <div id="glitch" aria-hidden="true"><i></i><i></i><b></b></div>
 <audio id="bgm" src="audio/catchphrases-and-misunderstandings.mp3" loop preload="auto"></audio>
 <button id="snd" type="button" aria-label="Music off" title="Music: Odaroo — Catchphrases and Misunderstandings">
-  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path class="w" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="x" d="m16 9 6 6m0-6-6 6"/>
+  <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" shape-rendering="crispEdges">
+    <path d="M1 9h4V8h1V7h1V6h1V5h1V4h2v16H9v-1H8v-1H7v-1H6v-1H5v-1H1z"/><path class="w" d="M13 8h2v2h1v4h-1v2h-2v-2h1v-4h-1zM17 4h2v2h1v2h1v8h-1v2h-1v2h-2v-2h1v-2h1V8h-1V6h-1z"/><path class="x" d="M13 8h3v1h1v1h2V9h1V8h3v2h-1v1h-1v2h1v1h1v2h-3v-1h-1v-1h-2v1h-1v1h-3v-2h1v-1h1v-2h-1v-1h-1z"/>
   </svg>
 </button>
 
