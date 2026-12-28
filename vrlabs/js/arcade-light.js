@@ -5,9 +5,10 @@
    sign, blue at the windows.
      LAB.light.on(m.uniforms.amb.value, x, y, z, ease)   the light at that place, given to one thing
      LAB.light.set({ sky, side, ground, left, right, front, back })   in a game's own world, which has no grid: the light in a few colours
-     LAB.lit({ map, env, box, boxAt, color, gloss, bones, zones, fuzz })   the material: smooth and soft, one or two texture reads, no lamps of three's own
+     LAB.lit({ map, env, box, boxAt, color, gloss, bones, zones, fuzz, hand })   the material: smooth and soft, one or two texture reads, no lamps of three's own
                         zones: n   one mesh for things that stand in n places, each with the light of its own (m.zones[i] is what LAB.light.on takes)
                         fuzz: 0…1  a soft bright rim: fur, felt
+                        hand       for js/vr-hand.js: the soft shade in its folds, and the three darts on its back
      LAB.lit.merge([{ geo, at, color, ao, kind, bone, zone }, …])   three's own shapes made ready for it, joined into one
    The gloves (js/arcade-gloves.js) wear it in every place, so a game says once, in enter(), what its light is like. by Odaroo & Co. */
 'use strict';
@@ -41,7 +42,7 @@
     if (o.map) { D.MAP = 1; U.map = { value: o.map }; U.cell = { value: new T.Vector4(0, 0, 1, 1) }; }
     if (o.env) { D.ENV = 1; U.env = { value: o.env }; U.boxA = { value: new T.Vector3().fromArray(o.box[0]) }; U.boxB = { value: new T.Vector3().fromArray(o.box[1]) }; U.boxAt = { value: new T.Vector3().fromArray(o.boxAt) }; U.envK = LAB.lit.envK; }
     if (o.bones) { D.BONES = o.bones; U.bone = { value: Array.from({ length: o.bones }, () => new T.Matrix4()) }; }
-    if (Z > 1) D.ZONES = Z; if (o.fuzz) D.FUZZ = o.fuzz.toFixed(3);
+    if (Z > 1) D.ZONES = Z; if (o.hand) D.HAND = 1; if (o.fuzz) D.FUZZ = o.fuzz.toFixed(3);
     const M = new T.ShaderMaterial({ defines: D, uniforms: U, transparent: !!o.transparent, side: o.side || T.FrontSide, vertexShader: `
       attribute vec4 paint; attribute float kind; varying vec3 vP; varying vec3 vN; varying vec2 vUv; varying vec4 vC; varying float vK;
       #ifdef BONES
@@ -50,9 +51,15 @@
       #ifdef ZONES
         attribute float zone; uniform vec3 amb[6 * ZONES]; varying vec3 vL;
       #endif
+      #ifdef HAND
+        attribute float aAO; attribute float aPart; attribute vec3 aRest; varying vec4 vR;
+      #endif
       void main() { vUv = uv; vC = paint; vK = kind; vec4 p = vec4(position, 1.0); vec3 n = normal;
         #ifdef BONES
           mat4 m = bone[int(joint.x + .5)] * share + bone[int(joint.y + .5)] * (1.0 - share); p = m * p; n = mat3(m) * n;
+        #endif
+        #ifdef HAND
+          vC.a *= aAO; vR = vec4(aRest, aPart);
         #endif
         vec4 w = modelMatrix * p; vP = w.xyz; vN = mat3(modelMatrix) * n;
         #ifdef ZONES
@@ -68,6 +75,9 @@
       #ifdef MAP
         uniform sampler2D map; uniform vec4 cell;
       #endif
+      #ifdef HAND
+        varying vec4 vR; float dart(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; float t = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0), e = t * 2.0 - 1.0; return length(p - a - d * t) - .00145 * (1.0 - .7 * e * e * e * e); }
+      #endif
       #ifdef ENV
         uniform sampler2D env; uniform vec3 boxA; uniform vec3 boxB; uniform vec3 boxAt; uniform vec3 envK;
       #endif
@@ -82,6 +92,9 @@
         #ifdef MAP
           vec4 t = texture2D(map, cell.xy + vUv * cell.zw);
           if (k == 2.0) { c = mix(vec3(.0035, .003, .014), vec3(.86, .87, .90), t.r); em = glow * t.g * (.62 - .45 * t.r) + min(glow, vec3(1.0)) * t.r * .20; sh = .92; } else if (k == 4.0) { c = mix(c * shell, vec3(.80, .78, .74), t.b * .9); }
+        #endif
+        #ifdef HAND
+          float seam = min(dart(vR.xz, vec2(0.0, .024), vec2(0.0, -.019)), min(dart(vR.xz, vec2(-.0140, .021), vec2(-.0180, -.015)), dart(vR.xz, vec2(.0140, .021), vec2(.0178, -.015)))), wide = fwidth(vR.x) + fwidth(vR.z); if (vR.w > 4.5 && vR.w < 5.5 && vR.y > 0.0) c = mix(vec3(.042, .017, .030), c, smoothstep(-wide * .5, wide * .5, seam));
         #endif
         float ao = vC.a; vec3 r = reflect(v, n); float f = 1.0 - clamp(-dot(v, n), 0.0, 1.0); f *= f * f * f; vec3 lit = light(n) * ao;
         #ifdef ENV
