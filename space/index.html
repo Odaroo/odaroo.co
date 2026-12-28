@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Odaroo &amp; Co. in VR</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#030208">
+<link rel="icon" href="../icons/favicon-48.png">
+<!-- ODAROO.CO IN VR — by Odaroo & Co. (2026-12-28, "just make a space, not a room, but very spacey, so that there's a 360 that the user could look around").
+     The front page opens this over itself in a frame of its own (ENTER VR MODE, ../index.html), so its song and the full screen go on; it also works by itself.
+     Headset, hands, menu and light are the VR Arcade's, unchanged (../vrlabs/js/); everything else is in js/. Classic scripts, three.js r158, no build. See README.md. -->
+<script>try { if (navigator.xr && navigator.xr.addEventListener) navigator.xr.addEventListener('sessiongranted', function () { if (window.XRG || window.LAB && LAB.presenting && LAB.presenting()) return; XRG = navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] }); XRG.catch(function () { XRG = null; }); if (window.LAB && LAB.enterVR) LAB.enterVR(); }); } catch (e) { /* no VR here */ } window.XRG = null;</script>
+<style>
+:root { color-scheme: dark; }
+@font-face { font-family: 'Oda Name'; src: url(../fonts/Syncopate-Bold.woff2) format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Oda Text'; src: url(../fonts/VT323-Regular.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Oda Pixel'; src: url(../vrlabs/fonts/oda-pixel.woff2) format('woff2'); font-display: swap; unicode-range: U+20-24B5, U+24D0-FFFF; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; position: fixed; inset: 0; overflow: hidden; background: #030208; color: #eef2ff; font-family: 'Oda Text', ui-monospace, monospace; touch-action: none; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+canvas#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+.hidden { display: none !important; }
+#ui { position: fixed; inset: 0; pointer-events: none; z-index: 4; opacity: 0; transition: opacity .9s; --gap: max(12px, env(safe-area-inset-bottom)); --side: max(12px, env(safe-area-inset-left)); }
+body.ready #ui { opacity: 1; }
+body.invr #ui, body.gone #ui .key { opacity: 0; pointer-events: none; }
+.key { position: absolute; bottom: var(--gap); pointer-events: auto; cursor: pointer; min-width: 44px; height: 44px; padding: 0 16px; border: 2px solid #ffffffb8; border-radius: 5px; background: #05040dcc; color: #fff; font: 24px/1 'Oda Text', ui-monospace, monospace; letter-spacing: .04em; display: inline-flex; align-items: center; justify-content: center; gap: 9px; transition: opacity .25s, background .15s, color .15s; }
+.key:hover, .key:focus-visible { background: #fff; color: #05040d; outline: none; }
+.key svg { height: 20px; width: auto; display: block; }
+#home { left: var(--side); }
+#vr { right: max(12px, env(safe-area-inset-right)); display: none; border-color: #3df5d0; }
+body.canvr #vr { display: inline-flex; }
+body.pressvr #vr { animation: press 1s ease-in-out infinite; }
+@keyframes press { 50% { background: #3df5d0; color: #05040d; } }
+#shelfBtn { left: 50%; transform: translateX(-50%); opacity: 0; pointer-events: none; }
+body.look-away #shelfBtn { opacity: 1; pointer-events: auto; }
+#words { position: absolute; left: 0; top: 0; width: max-content; max-width: min(94vw, 620px); will-change: transform; text-align: center; text-shadow: 0 0 10px #030208, 0 0 4px #030208, 0 1px 2px #030208; transition: opacity .25s; }
+#words b { display: block; font: 700 clamp(20px, 4.6vmin, 30px)/1.15 'Oda Name', sans-serif; letter-spacing: .01em; margin-bottom: 5px; text-shadow: 0 0 18px var(--c, #fff), 0 0 6px #030208; }
+#words span { display: block; font-size: clamp(19px, 3.4vmin, 24px); line-height: 1.12; color: #dbe5ff; }
+#words span + span { color: #aebbdc; }
+body.nowords #words { opacity: 0; }
+#hint { position: absolute; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); width: 92vw; text-align: center; font-size: 21px; color: #c7d3f2; text-shadow: 0 0 8px #030208, 0 0 3px #030208; transition: opacity .8s; }
+#hint.off { opacity: 0; }
+#stars { position: absolute; right: max(14px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); display: flex; gap: 5px; opacity: 0; transition: opacity .6s; }
+#stars.on { opacity: 1; } #stars i { width: 13px; height: 13px; background: #ffffff33; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); } #stars i.on { background: #ffe9a8; }
+#note { position: fixed; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 8; width: max-content; max-width: min(88vw, 520px); text-align: center; font-size: 23px; line-height: 1.2; padding: 10px 18px; background: #05040dd9; border: 2px solid #ffffff66; border-radius: 6px; opacity: 0; transition: opacity .35s; pointer-events: none; }
+#note.on { opacity: 1; }
+body.invr #note { display: none; }
+@media (max-width: 460px) { .key { padding: 0 12px; font-size: 22px; } }
+@media (max-height: 460px) { #words { max-width: none; } #words b { margin-bottom: 2px; } #words span { display: inline; font-size: 18px; } #words span + span::before { content: ' '; } #hint { left: max(14px, env(safe-area-inset-left)); width: auto; transform: none; text-align: left; font-size: 18px; } #shelfBtn { bottom: calc(var(--gap) + 54px); } }
+@media (prefers-reduced-motion: reduce) { .key, #words, #hint, #note, #ui { transition: none; } }
+</style>
+<body>
+<canvas id="gl" tabindex="-1" aria-label="A sky with the cartridges of Odaroo and Co. hung round you"></canvas>
+<div id="ui">
+  <div id="hint">Drag to look around. Tap to take.</div>
+  <div id="stars" aria-hidden="true"></div>
+  <div id="words" aria-live="polite"></div>
+  <button class="key" id="home" type="button" data-own>&#8592; Page</button>
+  <button class="key" id="shelfBtn" type="button" data-own>Cartridges</button>
+  <button class="key" id="vr" type="button" data-xr><svg viewBox="0 0 34 20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" d="M4 2h26a2.5 2.5 0 0 1 2.5 2.5v11A2.5 2.5 0 0 1 30 18h-6.5l-3.4-4.2a4 4 0 0 0-6.2 0L10.5 18H4a2.5 2.5 0 0 1-2.5-2.5v-11A2.5 2.5 0 0 1 4 2z"/></svg>Enter VR</button>
+</div>
+<button id="backBtn" class="hidden" type="button" hidden></button>
+<div id="note" role="status"></div>
+<script>
+/* if it cannot start it says why, on the screen (the VR Arcade's own rule) */
+(function () {
+  function card(title, why) {
+    if (document.getElementById('labFail')) return; try { var o = parent !== window && parent.ODA_SPACE; if (o && o.failed) o.failed(); } catch (e) { /* opened by itself */ } var d = document.createElement('div'); d.id = 'labFail';
+    d.setAttribute('style', 'position:fixed;inset:0;z-index:2147483600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#030208;color:#eef2ff;font:20px/1.3 "Oda Text",ui-monospace,monospace');
+    d.innerHTML = '<div style="font-size:26px">' + title + '</div><div style="max-width:30em;opacity:.85">' + why + '</div><button type="button" style="font:inherit;padding:10px 18px;border:2px solid #fff;border-radius:5px;background:none;color:#fff;cursor:pointer">Back to the page</button>';
+    d.querySelector('button').addEventListener('click', function () { var h = window.SPACE && SPACE.host; if (h && h.close) h.close(); else location.href = '../'; }); document.body.appendChild(d);
+  }
+  window.labFail = card; var seen = 0, say = function (e) { return String(e || 'unknown error').replace(/</g, '&lt;'); };
+  try { var c = document.createElement('canvas'); if (!(c.getContext('webgl2') || c.getContext('webgl'))) card('THIS BROWSER CANNOT DRAW 3D', 'The sky needs WebGL, and this browser has it switched off or does not have it.'); } catch (e) { /* the scripts below will say so */ }
+  addEventListener('error', function (e) { if (seen++ < 1 && !window.LAB_OK) card('THE SKY HIT A PROBLEM WHILE STARTING', say(e.message || e.error)); });
+  addEventListener('unhandledrejection', function (e) { if (seen++ < 1 && !window.LAB_OK) card('THE SKY HIT A PROBLEM WHILE STARTING', say(e.reason && e.reason.message || e.reason)); });
+})();
+</script>
+<script>window.PADLINK_CFG = { hud: false };</script>
+<script src="../js/padlink.js"></script>
+<script src="../vrlabs/vendor/three.min.js"></script>
+<script src="../vrlabs/js/labs.js"></script>
+<script src="../vrlabs/js/arcade-light.js"></script>
+<script src="../vrlabs/js/arcade-gloves-mesh.js"></script>
+<script src="../vrlabs/js/arcade-gloves.js"></script>
+<script src="../vrlabs/js/arcade-menu.js"></script>
+<script src="../vrlabs/js/arcade-carts.js"></script>
+<script src="js/list.js"></script>
+<script src="js/beat.js"></script>
+<script src="js/sky.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/shelf.js"></script>
+<script src="js/whale.js"></script>
+<script src="js/eggs.js"></script>
+<script src="js/space.js"></script>
+</body>
+</html>

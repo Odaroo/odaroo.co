@@ -52,8 +52,9 @@
   var odaFsGot = false, odaFsDone = false;
   function odaFsChange() { if (document.fullscreenElement || document.webkitFullscreenElement) odaFsGot = true; else if (odaFsGot) odaFsDone = true; }
   document.addEventListener('fullscreenchange', odaFsChange); document.addEventListener('webkitfullscreenchange', odaFsChange);
-  function odaGoFull() {
+  function odaGoFull(e) {
     if (odaFsDone || odaFsOn()) return;
+    if (window.odaHMD && e && e.target && e.target.closest && e.target.closest('[data-xr]')) return;   /* the press that starts a headset is allowed ONE such thing, and that is the headset (2026-12-28) */
     var d = document.documentElement, rq = d.requestFullscreen || d.webkitRequestFullscreen;
     if (rq) { try { var p = rq.call(d, { navigationUI: 'hide' }); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
   }
@@ -269,9 +270,33 @@
   #shade { position: fixed; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, #0000 0%, #000a 78%, #000 100%); opacity: 0; transition: opacity .7s; }
   #bg.on + #shade { opacity: 1; }
 
-  /* the controller picture (padlink.js draws it at the foot of the screen) would sit on the handheld: here it goes top-left */
-  #padlinkHud { left: max(8px, env(safe-area-inset-left)) !important; top: max(8px, env(safe-area-inset-top)) !important; bottom: auto !important;
-                translate: 0 0 !important; width: min(120px, 28vw) !important; }
+  /* ⭐⭐ 2026-12-28 — ENTER VR MODE (Odaroo: "a button… at the bottom corner, that says Enter VR Mode… just make a space, not a room, but very spacey, so that
+     there's a 360 that the user could look around"). One key in the corner, drawn like the handheld beside it: a white neon line. It opens space/ over this page, in
+     a frame of its own (#space), after a dive into the dark (#dive). The page stays underneath, so its song and the full screen go on. The script is at the end. */
+  #vrGo { all: unset; box-sizing: border-box; position: fixed; z-index: 4; right: max(12px, calc(env(safe-area-inset-right) + 8px)); bottom: max(12px, calc(env(safe-area-inset-bottom) + 8px));
+          display: flex; align-items: center; gap: .5em; min-height: 44px; padding: 4px .6em 3px; border: 2px solid #f4f8ff; background: #05040dcc; color: #f4f8ff; cursor: pointer; touch-action: none;
+          font: 400 clamp(20px, 3.1vmin, 26px)/.9 var(--mono); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; filter: drop-shadow(0 0 5px #bfe6ffaa); opacity: .85;
+          transition: opacity .25s, background .15s, color .15s; }
+  #vrGo svg { display: block; height: .95em; width: auto; }
+  #vrGo i { font-style: normal; }
+  #vrGo:hover, #vrGo:focus-visible, body.space #vrGo { background: #f4f8ff; color: #05040d; opacity: 1; }
+  @media (max-width: 480px) { #vrGo i { display: block; } #vrGo { gap: .32em; padding: 4px .42em 3px .38em; right: max(9px, calc(env(safe-area-inset-right) + 6px)); } #vrGo svg { height: .78em; } }
+  @media (max-width: 345px) { #vrGo svg { display: none; } #vrGo { padding: 4px .5em 3px; } }
+  body.ringwait #vrGo, body.glitch #vrGo, body.gone #vrGo { opacity: 0; pointer-events: none; }
+  body.ringin #vrGo { animation: vrIn .5s ease backwards; animation-delay: calc(var(--kn, 6) * 170ms + 420ms); }
+  @keyframes vrIn { from { opacity: 0; translate: 0 12px; } }
+  #dive { position: fixed; inset: 0; z-index: 48; display: grid; place-items: center; background: #030208; color: #aebbdc; font: 400 clamp(20px, 3.4vmin, 26px)/1 var(--mono); letter-spacing: .2em;
+          text-transform: uppercase; opacity: 0; visibility: hidden; transition: opacity .36s ease, visibility 0s .36s; }
+  body.space #dive { opacity: 1; visibility: visible; transition: opacity .36s ease; }
+  #dive span { opacity: 0; transition: opacity .3s; } #dive.wait span { opacity: 1; animation: diveWait 1.6s ease-in-out infinite; }
+  @keyframes diveWait { 50% { opacity: .35; } }
+  #space { position: fixed; inset: 0; z-index: 50; width: 100%; height: 100%; border: 0; background: #030208; opacity: 0; visibility: hidden; transition: opacity .5s ease, visibility 0s .5s; }
+  #space.on { opacity: 1; visibility: visible; transition: opacity .5s ease; }
+  /* going in, the shelves come toward you and pass by; once the sky is up the page rests, so nothing is drawn twice */
+  #orbit, #info, #deck { transition: scale .42s cubic-bezier(.2, .7, .3, 1); }
+  body.space #orbit, body.space #info, body.space #deck { scale: 1.3; transition-timing-function: cubic-bezier(.5, 0, .9, .5); }
+  body.deep #orbit, body.deep #info, body.deep #deck, body.deep #flow, body.deep #bg, body.deep #shade, body.deep #snd, body.deep #vrGo { visibility: hidden; }
+  body.deep .bob, body.deep #deck .bay, body.deep #hint img { animation-play-state: paused !important; }
 
   /* CONNECTING: the picture tears for a couple of seconds, collapses to a line, and the link opens. No words. */
   #glitch { position: fixed; inset: 0; z-index: 40; pointer-events: none; display: none; overflow: hidden; }
@@ -386,7 +411,8 @@
   16%, 100% { opacity: 1; background-color: #eef2f8; box-shadow: inset 0 0 0 calc(var(--odct) * .045) #eef2f8; } }
 #introLogo.show .odc-tile.inv span { color: #0d1018; text-shadow: none; }
   @media (prefers-reduced-motion: reduce) {
-    .bg, .bob, .more, #deck .bay, #hint img { animation: none !important; }
+    .bg, .bob, .more, #deck .bay, #hint img, #dive span { animation: none !important; }
+    #orbit, #info, #deck { transition: none; scale: none !important; }
   }
 </style>
 </head>
@@ -539,6 +565,9 @@
 <div id="ask"><div class="win" role="dialog" aria-modal="true" aria-labelledby="askT"><img class="ac" alt="" draggable="false"><p class="kind"></p><h1 id="askT"></h1><p class="tag"><span></span></p>
   <div class="yn"><button type="button" data-a="y" class="on">OK</button><button type="button" data-a="n">No</button></div></div></div>
 <div id="glitch" aria-hidden="true"><i></i><i></i><b></b></div>
+<!-- ENTER VR MODE (2026-12-28): space/ opens over the page -->
+<button id="vrGo" type="button" data-xr><svg viewBox="0 0 34 20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" d="M4 2h26a2.5 2.5 0 0 1 2.5 2.5v11A2.5 2.5 0 0 1 30 18h-6.5l-3.4-4.2a4 4 0 0 0-6.2 0L10.5 18H4a2.5 2.5 0 0 1-2.5-2.5v-11A2.5 2.5 0 0 1 4 2z"/></svg><span><i>Enter</i> <i>VR Mode</i></span></button>
+<div id="dive" role="status"><span>Loading</span></div>
 <audio id="bgm" src="audio/catchphrases-and-misunderstandings.mp3" loop preload="auto"></audio>
 <button id="snd" type="button" aria-label="Music off" title="Music: Odaroo — Catchphrases and Misunderstandings">
   <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" shape-rendering="crispEdges">
@@ -548,7 +577,7 @@
 
 
 <!-- 2026-10-29 — every controller, mapped or not (padlink.js; ONE file, copied unchanged from play/js/). Its little drawing of a controller is OFF here since 2026-12-28 (Odaroo: "completely remove the controller"); a controller still works. -->
-<script>window.PADLINK_CFG = { hud: false, keys: function (k) { return k === 'left' || k === 'right' || k === 'up' || k === 'down' || k === 'A' || k === 'START'; } };</script>
+<script>window.PADLINK_CFG = { hud: false, keys: function (k) { return !document.body.classList.contains('space') && (k === 'left' || k === 'right' || k === 'up' || k === 'down' || k === 'A' || k === 'START'); } };</script>
 <script src="js/padlink.js"></script>
 <script>
 (function () {
@@ -623,6 +652,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var G = [], carts = [], N = 0, NG = 0, front = -1;
+  var vrGo = $('vrGo'), dive = $('dive'), sky = { on: false, up: false, ready: false, hmd: false, frame: null, t: 0, at: 0 };   /* ENTER VR MODE, at the end */
   /* NOTHING IS REMEMBERED (2026-10-17): every open lights the first cartridge and plays the song from 0:00. */
   try { localStorage.removeItem('odaroo.arcade.state'); } catch (e) {}
 
@@ -702,7 +732,7 @@
       var dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
       cx.clearRect(0, 0, cv.width, cv.height);
       var b = document.body.classList;
-      if (document.hidden || front < 0 || !carts[front] || b.contains('ringwait') || b.contains('glitch') || b.contains('gone')) return;
+      if (document.hidden || front < 0 || !carts[front] || b.contains('ringwait') || b.contains('glitch') || b.contains('gone') || b.contains('space')) return;
       var a = mid($('mark'), 1), c = mid(carts[front], 0.5), z = mid(document.querySelector('#deck .bay'), 0), u = Math.min(W, H) / 400;
       var col = hex(G[front] && G[front].color), fast = b.contains('carry') ? 1.9 : 1;
       cx.globalCompositeOperation = 'lighter';
@@ -734,7 +764,7 @@
       var dd = dy * 3 + Math.abs(q.left + q.width / 2 - cx);
       if (dd < bd) { bd = dd; best = i; }
     });
-    if (best >= 0) select(best);
+    if (best >= 0) select(best); else if (dir > 0) vrGo.focus();   /* below the last shelf there is only the key in the corner */
   }
 
   function hrefOf(g) {
@@ -742,16 +772,17 @@
     if (BARE && h.charAt(0) !== 'h') h = 'https://play.odaroo.co/' + h.replace(/^\/+/, '');
     return h;
   }
-  function play(i) {
+  function play(i, sky) {                        /* sky = opened from ENTER VR MODE: { vr: a headset is on }. That visit to the sky is a step in the browser's history of its own, and the game takes its place, so one Back is enough */
     var g = G[i]; if (!g) return;
-    if (/^https?:/i.test(g.href)) { location.href = g.href; return; }   /* an outlet goes straight there, in this tab (2026-10-09) */
+    var go = function (u) { if (sky) location.replace(u); else location.href = u; };
+    if (/^https?:/i.test(g.href)) { go(g.href); return; }   /* an outlet goes straight there, in this tab (2026-10-09) */
     /* A game is being played: keep the arcade on the phone from now on (sw.js). The navigation waits a
        moment for the worker to be registered; it installs on its own after that. (Chrome Animals asks for
        its PIN itself, on every launch — play/chromeanimals/js/intro.js.) */
-    var url = hrefOf(g);
+    var url = hrefOf(g); if (sky && sky.vr) url += (url.indexOf('?') < 0 ? '?' : '&') + 'vr';
     try { localStorage.setItem(ODA_PLAYED, '1'); } catch (e) {}
-    if (!('serviceWorker' in navigator)) { location.href = url; return; }
-    var gone = false, leave = function () { if (!gone) { gone = true; location.href = url; } };
+    if (!('serviceWorker' in navigator)) { go(url); return; }
+    var gone = false, leave = function () { if (!gone) { gone = true; go(url); } };
     odaKeep().then(leave, leave); setTimeout(leave, 700);
   }
 
@@ -861,7 +892,7 @@
   /* ── TILT: the phone leaning (or the mouse) leans the wall a few pixels ── */
   var tilt = { x: 0, y: 0, tx: 0, ty: 0 }, askedTilt = false;
   addEventListener('deviceorientation', function (e) {
-    if (e.gamma == null) return;
+    if (e.gamma == null || sky.on) return;
     tilt.tx = Math.max(-1, Math.min(1, e.gamma / 28));
     tilt.ty = Math.max(-1, Math.min(1, ((e.beta || 45) - 45) / 28));
     kick();
@@ -886,8 +917,8 @@
     return hit ? +hit.dataset.i : -1;
   }
   function onDown(e) {
-    if (booting() || loading || pid !== null || asking >= 0) return;
-    if (e.target.closest && e.target.closest('#snd')) return;
+    if (booting() || loading || pid !== null || asking >= 0 || sky.on) return;
+    if (e.target.closest && e.target.closest('#snd, #vrGo')) return;
     askTilt();
     pid = e.pointerId; px0 = e.clientX; py0 = lastY = e.clientY; downT = lastT = performance.now(); vy = 0;
     downI = cartAt(e.clientX, e.clientY);
@@ -934,6 +965,11 @@
   }, { passive: true });
   document.addEventListener('keydown', function (e) {
     if (!N || loading) return;
+    if (sky.on) { try { sky.frame.contentWindow.focus(); } catch (x) {} return; }
+    if (asking < 0 && document.activeElement === vrGo) {   /* the key in the corner is chosen */
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); skyOpen(); return; }
+      if (e.key !== 'Tab' && e.key !== 'Shift') { e.preventDefault(); vrGo.blur(); return; }
+    }
     if (asking >= 0) {                           /* the question is up: the keys answer it */
       var onY = askEl.querySelector('button.on').dataset.a === 'y';
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Tab' || /^[adAD]$/.test(e.key)) { e.preventDefault(); askPick(!onY); }
@@ -987,6 +1023,79 @@
   });
   document.addEventListener('visibilitychange', function () { if (document.hidden) { if (!bgm.paused) bgm.pause(); } else musicOn(); });
   addEventListener('pagehide', function () { bgm.pause(); });
+
+  /* ── ENTER VR MODE (2026-12-28). The sky (space/) opens over this page in a frame of its own, and takes this page's list, song and rules from ODA_SPACE below.
+     Without a headset the press opens it right here: you look round with a finger, a mouse or by turning the phone, and a phone that can show VR has a small key for it inside.
+     With a real headset the sky is fetched quietly once the shelves have landed (a headset only starts within a moment of the press), and the press puts you in it.
+     Nobody else fetches anything before the press ("don't let the user download useless things if he just joins").
+     It is one step in the browser's history: Back closes it. `on` = wanted, `up` = seen, `ready` = loaded, `hmd` = a real headset is there. ── */
+  function skyIn() { try { return sky.frame.contentWindow.SPACE || null; } catch (e) { return null; } }
+  function skyLoad() {
+    if (sky.frame) return;
+    var f = sky.frame = document.createElement('iframe'); sky.ready = false;
+    f.id = 'space'; f.title = 'Odaroo & Co. in VR'; f.setAttribute('allow', 'xr-spatial-tracking; autoplay; gamepad; gyroscope; accelerometer; fullscreen');
+    f.addEventListener('load', function () { if (f === sky.frame && !skyIn()) skyFail(); });
+    f.src = 'space/'; document.body.appendChild(f);
+  }
+  function skyDrop() { var f = sky.frame; sky.frame = null; sky.ready = false; if (f && f.parentNode) f.parentNode.removeChild(f); }
+  function skyFail() {                           /* nothing came: no connection */
+    if (!sky.on) { skyDrop(); return; }
+    var s = dive.querySelector('span'); clearTimeout(sky.t); s.textContent = 'No connection'; dive.classList.add('wait');
+    setTimeout(function () { skyClose(); setTimeout(function () { s.textContent = 'Loading'; if (!sky.on) skyDrop(); }, 700); }, 1600);
+  }
+  function skyOpen(again) {
+    if (sky.on || booting() || loading || asking >= 0 || !N) return;
+    pid = null; clearTimeout(holdT); if (held) drop();
+    sky.on = true; sky.up = false; sky.at = performance.now();
+    if (!again) { try { history.pushState({ space: 1 }, ''); } catch (e) {} }
+    try { if (window.odaIntro && window.odaIntro.tick) window.odaIntro.tick(12); } catch (e) {}
+    clearTimeout(loopT); try { bg.pause(); } catch (e) {} bg.classList.remove('on');
+    document.body.classList.add('space'); musicOn(); skyLoad();
+    sky.t = setTimeout(function () { if (sky.on && !sky.up) dive.classList.add('wait'); }, 700);
+    if (sky.ready) { if (sky.hmd) skyShow(); else setTimeout(skyShow, 380); }
+  }
+  function skyShow() {
+    if (!sky.on || sky.up || !sky.frame) return; sky.up = true; clearTimeout(sky.t); dive.classList.remove('wait');
+    var w = skyIn(); sky.frame.classList.add('on'); try { sky.frame.contentWindow.focus(); } catch (e) {}
+    if (w && w.show) { w.show(); if (sky.hmd) w.enter(true); }
+    setTimeout(function () { if (sky.on) document.body.classList.add('deep'); }, 600);
+  }
+  function skyClose() {                          /* through the browser's history, so Back, the key inside and the end of VR all take the same way (popstate) */
+    if (!sky.on) return;
+    if (history.state && history.state.space) history.back(); else skyShut();
+  }
+  function skyShut() {
+    if (!sky.on) return; sky.on = sky.up = false; clearTimeout(sky.t); dive.classList.remove('wait'); document.body.classList.remove('deep');
+    var w = skyIn(); if (w && w.rest) w.rest();
+    if (sky.frame) sky.frame.classList.remove('on');
+    try { window.focus(); vrGo.blur(); } catch (e) {}
+    setTimeout(function () { if (sky.on) return; document.body.classList.remove('space'); if (G[front]) loopFor(G[front].slug); if (!sky.hmd) skyDrop(); }, 420);   /* a headset's sky is kept, asleep: the next press is quick */
+  }
+  addEventListener('popstate', function (e) { var on = !!(e.state && e.state.space); if (sky.on && !on) skyShut(); else if (!sky.on && on) skyOpen(true); });
+  try { if (history.state && history.state.space) history.replaceState(null, ''); } catch (e) {}   /* reloaded, or back from a game: the page starts over, as always */
+  window.ODA_SPACE = {
+    list: function () { return G.map(function (g, i) { return { slug: g.slug, title: g.title, href: hrefOf(g), color: g.color, lines: (g.lines || LINES[g.slug] || twoLines(g.tagline)).slice(0, 2), row: i < NG ? 'media' : 'social' }; }); },
+    lit: function () { return G[front] ? G[front].slug : ''; },
+    song: function () { return bgm; }, loud: BGM_VOL,
+    ready: function () { sky.ready = true; if (sky.on) setTimeout(skyShow, Math.max(0, 380 - (performance.now() - sky.at))); },
+    failed: function () { sky.ready = true; sky.hmd = false; skyShow(); },       /* it says why itself, on a card of its own */
+    close: skyClose,
+    leave: function (slug, vr) {
+      for (var i = 0; i < N; i++) if (G[i].slug === slug) { play(i, { vr: !!vr }); left = true; setTimeout(function () { if (left && !wasHidden && !document.hidden) location.reload(); }, 12000); return; }
+    }
+  };
+  /* the press: by where it began, not by a click, because the first tap on a phone also makes the page full screen and the key moves under the finger */
+  var goP = null;
+  vrGo.addEventListener('pointerdown', function (e) { e.stopPropagation(); goP = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { vrGo.setPointerCapture(e.pointerId); } catch (x) {} });
+  vrGo.addEventListener('pointerup', function (e) { e.stopPropagation(); var p = goP; goP = null; if (p && p.id === e.pointerId && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 40) { askTilt(); skyOpen(); } });
+  vrGo.addEventListener('pointercancel', function () { goP = null; });
+  vrGo.addEventListener('click', function (e) { e.stopPropagation(); if (!e.detail) skyOpen(); });   /* a screen reader's press */
+  (function () {                                 /* is there a real headset? (a phone that can split its picture in two is not one) */
+    var x = navigator.xr, ua = navigator.userAgent, own = /OculusBrowser|Quest|Pico|Wolvic|MagicLeap|VR\b|Mobile VR/i.test(ua) || (/Linux (aarch64|arm)/i.test(ua) && !/Android/i.test(ua));
+    if (!x || !x.isSessionSupported || (!own && /Android|iPhone|iPad|iPod/i.test(ua))) return;
+    function see() { x.isSessionSupported('immersive-vr').then(function (ok) { sky.hmd = window.odaHMD = !!ok; if (ok && !LEAN) skyLoad(); }, function () {}); }
+    window.odaIntro.then(function () { setTimeout(function () { see(); if (x.addEventListener) x.addEventListener('devicechange', see); }, 350 + 12 * 170 + 900); });
+  })();
 
   /* ── THE LEAN: eases the wall toward the tilt, and rests once it is there (nothing runs while the page is still) ── */
   var last = performance.now(), running = false;

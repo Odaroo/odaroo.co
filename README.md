@@ -1,7 +1,9 @@
 # odaroo.co
 
-The front page of Odaroo: the artist portfolio. The outlets on top (YouTube, Twitch, Bandcamp, SoundCloud,
-Discord), the games below in the order they were made. Static files, no build step, served by GitHub Pages.
+The front page of Odaroo: the artist portfolio. The games on top (Musicovery, Lusolao, Inkville, Lunatide,
+then Edgework, VR Arcade, Chrome Animals), the outlets below (YouTube, Twitch, Bandcamp, SoundCloud, Discord).
+ENTER VR MODE in the corner opens the page as a sky (`space/`, which stands on six files of the VR Arcade in
+`vrlabs/`). Static files, no build step, served by GitHub Pages.
 
 **Every file here except `CNAME`, `.nojekyll` and this README is a copy.** The page is `play/index.html`
 in the `Odaroo/inkville` repo (the same page play.odaroo.co was built on). To change it, change it there, then:
