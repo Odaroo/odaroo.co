@@ -93,13 +93,15 @@
     /* an upright screen: five outlets across, the games three across (two rows of three) */
     --oc: min(calc((100vw - 44px - 4 * var(--gap)) / 5), 10.1dvh, 132px);
     --gz: min(calc((100vw - 44px - 3 * var(--gap)) / 4), 10.1dvh, 132px);
-    --deck: clamp(46px, 12.5dvh, 112px);
-    --gcols: 4; /* seven games since Musicovery (2026-12-26): four and three upright, seven in a row sideways */
+    --deck: clamp(46px, 11.8dvh, 112px);
+    --gcols: 4; /* seven games: four, and three centred under them; seven in a row on a wide screen */
+    --vh: calc((100dvh - env(safe-area-inset-top, 0px)) / 100);   /* a hundredth of the height that can really be seen: under a notch the page has less, and everything shrinks a little with it */
     color-scheme: dark;
   }
-  /* a sideways or desktop screen: the games stand in ONE row, in order */
-  @media (min-aspect-ratio: 1/1) {
-    :root { --oc: min(calc((100vw - 44px - 6 * var(--gap)) / 7), 13dvh, 124px); --gz: var(--oc); --gcols: 7; }
+  /* a wide screen: the games stand in ONE row, in order. ⚠ 5/4, not 1/1: his unfolded Fold is 710 x 607 with tabs and address bar and 710 x 788 in full
+     screen (measured from his own screenshot, 2026-12-28), and the page must not rearrange itself at the first tap */
+  @media (min-aspect-ratio: 5/4) {
+    :root { --oc: min(calc((100vw - 44px - 6 * var(--gap)) / 7), 12.1dvh, 124px); --gz: var(--oc); --gcols: 7; }
   }
   html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #000; color: var(--ink); }
   body { height: 100dvh; display: flex; flex-direction: column; -webkit-tap-highlight-color: transparent; font-family: var(--wide);
@@ -107,8 +109,11 @@
 
   /* the wall: the name, then the two shelves. It leans a few pixels with the phone's tilt (or the mouse). */
   #orbit { position: relative; z-index: 2; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center;
-           justify-content: center; gap: clamp(6px, 1.2dvh, 22px); will-change: transform;
-           padding: max(14px, calc(env(safe-area-inset-top) + 8px)) 22px 0; }
+           justify-content: flex-start; gap: clamp(6px, 1.2dvh, 22px); will-change: transform;
+           padding: calc(env(safe-area-inset-top, 0px) + max(12px, 3 * var(--vh))) 22px 0; }
+  /* ⭐ 2026-12-28 — THE LOGO IS NEVER CUT (Odaroo: "the top logo is a little bit cut. Lower the image a little bit"). The wall used to be CENTRED, and when it was a few
+     pixels too tall the top went over the edge. Auto margins centre it only while there is room; with none, it starts at the top, whole. */
+  #orbit > #mast { margin-top: auto; } #orbit > .shelf:last-child { margin-bottom: auto; }
   /* ⭐ 2026-11-26 (later) — THE MARK, NOT THE WORD (Odaroo: "completely remove the Odaroo. Just put Odaroo & Co., the
      logo, on top"). The nine tiles O D A / R O O / & C O. as the boot leaves them (the O diagonal lit), small and still. */
   #mast { text-align: center; line-height: 1; margin-bottom: clamp(4px, 1dvh, 18px); }
@@ -123,7 +128,9 @@
               letter-spacing: .3em; text-transform: uppercase; color: var(--muted); }
   .row { display: grid; gap: var(--gap); justify-content: center; }
   #rowOut { --cart: var(--oc); grid-template-columns: repeat(5, var(--cart)); }
-  #rowGames { --cart: var(--gz); grid-template-columns: repeat(var(--gcols), var(--cart)); justify-content: center; }
+  /* the games fill rows of --gcols, and a row that is not full stands in the MIDDLE (Odaroo, 2026-12-28: "it's not 8, it's 7… just centre them") */
+  #rowGames { --cart: var(--gz); display: flex; flex-wrap: wrap; justify-content: center; width: calc(var(--gcols) * var(--cart) + (var(--gcols) - 1) * var(--gap) + 1px); }
+  #rowGames .cart { flex: none; }
 
   /* a cartridge. The lit one (.sel) is full strength, a size up, glowing in its own colour; the rest stand back. */
   .cart { position: relative; width: var(--cart); height: var(--cart); cursor: pointer; opacity: .62;
@@ -156,6 +163,8 @@
   #info { position: relative; z-index: 3; flex: 0 0 auto; text-align: center; padding: clamp(4px, 1.4dvh, 16px) 16px clamp(4px, 1.2dvh, 14px); }
   .more { animation: moreIn .3s ease both; }
   @keyframes moreIn { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+  /* a game has no such word: its line is kept, unseen, under the two lines, so the wall never moves when one steps from a game to an outlet (2026-12-28) */
+  #more { display: flex; flex-direction: column; align-items: center; } #more .kind.no { order: 9; visibility: hidden; }
   .kind { margin: 0 0 .45em; font-family: var(--mono); font-size: clamp(15px, 2.7vmin, 19px); line-height: 1; letter-spacing: .3em;
           margin-right: -.3em; color: var(--c); text-transform: uppercase; }
   h1 { margin: 0 0 .3em; font-weight: 700; line-height: 1; letter-spacing: .08em; font-size: clamp(19px, min(6.2vw, 4.4dvh), 46px);
@@ -170,7 +179,7 @@
      redirect… Don't have anything that says drag and drop. Make it intuitive"). Only its top edge and cartridge bay
      show, rising from the foot of the screen. NO WORDS, no arrow: the bay breathes, and brightens while a cartridge
      is being carried. Drawn with square corners on purpose (the cartridges are pixel shells). */
-  #deck { position: relative; z-index: 3; flex: 0 0 auto; height: var(--deck); display: flex; justify-content: center; margin-top: calc(var(--deck) * .46 + clamp(26px, 4dvh, 40px));
+  #deck { position: relative; z-index: 3; flex: 0 0 auto; height: var(--deck); display: flex; justify-content: center; margin-top: calc(var(--deck) * .46 + 14px + 1.5 * clamp(11px, 1.9dvh, 15px) + clamp(1px, .7dvh, 9px));
           padding-bottom: env(safe-area-inset-bottom); }
   #deck svg { display: block; height: 100%; width: auto; aspect-ratio: 60 / 46; overflow: hidden; fill: none; stroke: #f4f8ff; stroke-width: 3;
               stroke-linejoin: miter; shape-rendering: crispEdges; filter: drop-shadow(0 0 5px #bfe6ffaa); opacity: .8; transition: opacity .25s; }
@@ -298,23 +307,24 @@
      345-wide phone and a 958-wide one show the SAME picture. ⚠ Do not add a px maximum back in this block.
      Also here: THE WORDS, THEN AIR, THEN THE SIGN + GLOVE + CONSOLE ("the description and the console at the bottom,
      spaced out, so we see the hand is pointing down"): #deck's margin-top is the sign's room PLUS a clear gap (--air). */
-  @media (max-aspect-ratio: 999/1000) {
-    :root { --gap: max(6px, 1.6vw); --air: 3.4dvh;
-            --oc: min(calc((100vw - 24px - 4 * var(--gap)) / 5), 10.6dvh);
-            --gz: min(calc((100vw - 44px - 3 * var(--gap)) / 4), 10.7dvh);
-            --deck: max(46px, 12.5dvh); }
+  /* 2026-12-28: every height here is a share of --vh, and together they stay under 100 with the logo's own space on top. If something here grows, something else has to shrink. */
+  @media (max-aspect-ratio: 1249/1000) {
+    :root { --gap: max(6px, 1.6vw); --air: calc(1.4 * var(--vh));
+            --oc: min(calc((100vw - 24px - 4 * var(--gap)) / 5), calc(10.1 * var(--vh)));
+            --gz: min(calc((100vw - 44px - 3 * var(--gap)) / 4), calc(10.3 * var(--vh)));
+            --deck: max(46px, calc(11.1 * var(--vh))); }
     #orbit { padding-left: 12px; padding-right: 12px; gap: max(6px, 1.2dvh); }
     .shelf { gap: max(5px, 1.2dvh); }
     .shelf h2 { font-size: max(15px, min(4.3vw, 2.4dvh)); gap: 3.4vw; }
     .kind { font-size: max(15px, min(4.3vw, 2.4dvh)); }
     h1 { font-size: max(19px, min(6.2vw, 4.4dvh)); }
     #info { padding: max(4px, 1.5dvh) 16px 0; }
-    #deck { margin-top: calc(var(--deck) * .6 + 1.9dvh * 1.2 + 9px + 5px + var(--air)); }
-    #hint span { font-size: max(11px, 1.9dvh); }
-    #hint img { height: calc(var(--deck) * .6); }
-    #mast { margin-bottom: max(4px, 1dvh); }
-    #mark { --mt: max(20px, 3.75dvh); }
-    .tag { font-size: max(19px, min(5.4vw, 3.4dvh)); }
+    #deck { margin-top: calc(var(--deck) * .58 + 1.5 * max(11px, 1.8dvh) + 9px + 5px + var(--air)); }
+    #hint span { font-size: max(11px, 1.8dvh); }
+    #hint img { height: calc(var(--deck) * .58); }
+    #mast { margin-bottom: max(3px, calc(.6 * var(--vh))); }
+    #mark { --mt: max(19px, calc(3.6 * var(--vh))); }
+    .tag { font-size: max(17px, min(5.4vw, calc(3.2 * var(--vh)))); }
     #snd { width: max(40px, 11vw); height: max(40px, 11vw); }
     #snd svg { width: 55%; height: 55%; }
     #introLogo { --odct: max(32px, min(13.1vmin, 16vh)); }
@@ -324,7 +334,7 @@
     .kind { display: none; }
     #mark { --mt: 17px; } #mast { margin-bottom: 0; }
     #orbit { gap: 4px; } .shelf { gap: 2px; }
-    :root { --deck: 40px; }
+    :root { --deck: 40px; } #deck { margin-top: 58px; }
     h1 { margin-bottom: .15em; }
     .tag span { display: inline; } .tag span + span::before { content: ' '; }
     #info { padding-top: 2px; padding-bottom: 2px; }
@@ -513,8 +523,8 @@
 <video id="bg" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video><div id="shade"></div><canvas id="flow" aria-hidden="true"></canvas>
 <main id="orbit">
   <div id="mast"><div id="mark" role="img" aria-label="Odaroo &amp; Co."><b class="o">O</b><b>D</b><b>A</b><b>R</b><b class="o">O</b><b>O</b><b>&amp;</b><b>C</b><b class="o">O<u>.</u></b></div></div>
+  <section class="shelf" aria-label="The games"><h2>Media</h2><div class="row" id="rowGames"></div></section>
   <section class="shelf" aria-label="Where to find Odaroo"><h2>Socials</h2><div class="row" id="rowOut"></div></section>
-  <section class="shelf" aria-label="The games, oldest first"><h2>Media</h2><div class="row" id="rowGames"></div></section>
 </main>
 <div id="info"></div>
 <!-- the handheld: the SAME handheld as the games' boot screens (intro.js .ib-gb, its back face), top part only: body, the cartridge bay (.bay) and its lip. The Japanese sign and the pixel glove over the bay (#hint). -->
@@ -537,8 +547,8 @@
 </button>
 
 
-<!-- 2026-10-29 — every controller, mapped or not, plus a pad HUD that lights each press (padlink.js; ONE file, copied unchanged from play/js/) -->
-<script>window.PADLINK_CFG = { hud: true, keys: function (k) { return k === 'left' || k === 'right' || k === 'up' || k === 'down' || k === 'A' || k === 'START'; } };</script>
+<!-- 2026-10-29 — every controller, mapped or not (padlink.js; ONE file, copied unchanged from play/js/). Its little drawing of a controller is OFF here since 2026-12-28 (Odaroo: "completely remove the controller"); a controller still works. -->
+<script>window.PADLINK_CFG = { hud: false, keys: function (k) { return k === 'left' || k === 'right' || k === 'up' || k === 'down' || k === 'A' || k === 'START'; } };</script>
 <script src="js/padlink.js"></script>
 <script>
 (function () {
@@ -592,25 +602,27 @@
   /* THE LOOPS BEHIND (art/loop-<slug>.mp4): only the cartridges listed here have one. A square, silent, 5-10 second
      film that loops without a seam (tools/arcade-rec/loops.mjs makes the games', outlet-loops.mjs Twitch's and SoundCloud's). */
   var LOOPS = ['youtube', 'twitch', 'bandcamp', 'soundcloud', 'discord', 'inkville', 'lunatide', 'chromeanimals', 'vrlabs', 'lusolao', 'edgework', 'musicovery'];
-  /* ⭐ 2026-11-26 (night) THE ORDER IS ODAROO'S NOW, not the order they were made: Inkville · Lunatide · Lusolaos · VR Labs (VR ARCADE since 2026-12-28, same address) ·
-     Edgework · Chrome Animals (the `order` in each play/<game>/game.json; this list mirrors it).
+  /* ⭐⭐ 2026-12-28 THE ORDER IS ODAROO'S ("media first and the socials at the bottom… at the bottom, the three, so it's centred"):
+     MUSICOVERY · LUSOLAO · INKVILLE · LUNATIDE, then EDGEWORK · VR ARCADE · CHROME ANIMALS centred under them, then the five outlets.
+     It is set in ONE place, SHELF in server/lobby.js; this list mirrors it. The page opens lit on the first one, MUSICOVERY.
+     (Was, 2026-11-26: the outlets on top; Inkville · Lunatide · Lusolao · VR Arcade · Edgework · Chrome Animals · Musicovery.)
      (Was:) THE BOTTOM SHELF: the games in the order they were made, Inkville first and Edgework last. games.json (the
      server) already lists them that way; this is the same list for a page opened with no server behind it. */
   var FALLBACK = [
+    { slug: 'musicovery', href: 'musicovery/', title: 'MUSICOVERY', tagline: 'A world that moves with the song. Cut the notes, or run and jump. No controllers needed. VR if there is a headset.', color: '#3df5d0', rating: '' },
+    { slug: 'lusolao', href: 'lusolao/', title: 'LUSOLAO', tagline: 'A river of painted tiles, from the Atlantic to the Mekong. Turn, swap, breathe. VR and AR inside.', color: '#7fb0ff', rating: '' },
     { slug: 'inkville', href: 'inkville/', title: 'INKVILLE', tagline: 'A rubberhose rumble. Collect the acts, play the arcade, battle online.', color: '#ffd76a', rating: '' },
     { slug: 'lunatide', href: '/lunatide/', title: 'LUNATIDE', tagline: 'A dream-wind platformer under a tidal moon.', color: '#7fd4ff', rating: '' },
-    { slug: 'lusolao', href: 'lusolao/', title: 'LUSOLAO', tagline: 'A river of painted tiles, from the Atlantic to the Mekong. Turn, swap, breathe. VR and AR inside.', color: '#7fb0ff', rating: '' },
-    { slug: 'vrlabs', href: 'vrlabs/', title: 'VR ARCADE', tagline: 'The arcade after closing time. Put on a headset and pick up a game with your own hands.', color: '#ff4d92', rating: '' },
     { slug: 'edgework', href: 'edgework/', title: 'EDGEWORK', tagline: 'Don\'t get cut :>', color: '#e1061b', rating: '16+' },
-    { slug: 'chromeanimals', href: 'chromeanimals/', title: 'CHROME ANIMALS', tagline: 'A neon-noir massacre. One hit kills. Pick a mask.', color: '#ff2a6d', rating: '18+' },
-    { slug: 'musicovery', href: 'musicovery/', title: 'MUSICOVERY', tagline: 'A world that moves with the song. Cut the notes, or run and jump. No controllers needed. VR if there is a headset.', color: '#3df5d0', rating: '' }
+    { slug: 'vrlabs', href: 'vrlabs/', title: 'VR ARCADE', tagline: 'The arcade after closing time. Put on a headset and pick up a game with your own hands.', color: '#ff4d92', rating: '' },
+    { slug: 'chromeanimals', href: 'chromeanimals/', title: 'CHROME ANIMALS', tagline: 'A neon-noir massacre. One hit kills. Pick a mask.', color: '#ff2a6d', rating: '18+' }
   ];
   /* on the bare odaroo.co the games still open on play.odaroo.co, so a save lives in ONE place */
   var BARE = /^(www\.)?odaroo\.co$/i.test(location.hostname);
 
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-  var G = [], carts = [], N = 0, NO = 0, front = -1;
+  var G = [], carts = [], N = 0, NG = 0, front = -1;
   /* NOTHING IS REMEMBERED (2026-10-17): every open lights the first cartridge and plays the song from 0:00. */
   try { localStorage.removeItem('odaroo.arcade.state'); } catch (e) {}
 
@@ -631,7 +643,7 @@
 
   function build(list) {
     var games = list.filter(function (g) { return g && g.slug && g.href; });
-    G = OUTLETS.concat(games); N = G.length; NO = OUTLETS.length;
+    G = games.concat(OUTLETS); N = G.length; NG = games.length;      /* the games are the top shelf since 2026-12-28 */
     G.forEach(function (g, i) {
       var a = ART[g.slug] || {};
       var d = document.createElement('div');
@@ -641,9 +653,9 @@
       var src = a.cart || ((BARE ? 'https://play.odaroo.co/' : '') + 'art/cart-' + encodeURIComponent(g.slug) + '.png');
       d.innerHTML = '<div class="bob"><img alt="' + esc(g.title) + '" draggable="false" src="' + esc(src) + '"></div>';
       if (!a.cart) d.querySelector('img').addEventListener('error', function () { this.src = 'icons/icon-512.png'; this.className = 'blend'; }, { once: true });
-      $(i < NO ? 'rowOut' : 'rowGames').appendChild(d); carts.push(d);
+      $(i < NG ? 'rowGames' : 'rowOut').appendChild(d); carts.push(d);
     });
-    select(0);                                                 /* always the first cartridge: YouTube */
+    select(0);                                                 /* always the first cartridge: Musicovery */
     built = true; ringIn();
   }
 
@@ -655,7 +667,7 @@
     front = i; carts[i].classList.add('sel');
     var g = G[i], kind = g.kind || '', ln = g.lines || LINES[g.slug] || twoLines(g.tagline);
     document.documentElement.style.setProperty('--c', g.color);
-    $('info').innerHTML = '<div class="more" id="more">' + (kind ? '<p class="kind">' + esc(kind) + '</p>' : '') + '<h1>' + esc(g.title) + '</h1>' +
+    $('info').innerHTML = '<div class="more" id="more"><p class="kind' + (kind ? '' : ' no') + '">' + (kind ? esc(kind) : '&nbsp;') + '</p><h1>' + esc(g.title) + '</h1>' +
       '<p class="tag"><span>' + esc(ln[0]) + '</span><span>' + esc(ln[1] || '') + '</span></p></div>';   /* no game number and no age mark (Odaroo, 2026-11-26: "just remove… the ages, from the main website"); the games still say it themselves */
     loopFor(g.slug);
   }
