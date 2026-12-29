@@ -12,6 +12,7 @@
        ui?,                                  — the id of its flat-screen overlay, shown while it is on
        pause(on)?, menu()?, settings?,       — the menu is open; extra rows for it, and for its settings (js/arcade-menu.js)
        sleep(on)?,                           — the headset is off, or its own menu lies over the picture: be still and silent
+       loud?,                                — in VR so many dB louder than it is made, so that all our places are heard alike (VRPASS.loud)
        detail(n)? }                          — a weak headset: 0 everything, higher numbers leave more out
    LAB.go(id) fades out, swaps, fades in. The arcade itself is the experience 'hub'.
 
@@ -599,7 +600,7 @@
       try { await next.prepare(); } catch (e) { console.error(e); LAB.lastError = String(e && e.stack || e); }
       fadeK = fadeTo = 1;
     }
-    LAB.cur = next; mount(next); if (pace.step) pace.tell(next);
+    LAB.cur = next; mount(next); if (pace.step) pace.tell(next); if (window.VRPASS) VRPASS.loud(next.loud || 0);
     if (next.ui) $(next.ui).classList.remove('hidden');
     document.body.dataset.exp = next.id;
     keys();

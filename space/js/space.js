@@ -69,11 +69,11 @@
 
   // ═══ the experience, as the headset's core wants it ═══════════════════════════════════════════════════════════════════════
   const HUB = (SP.hub = {
-    id: 'hub', title: 'Odaroo & Co.', place: 'the stars', scene: SP.scene, ui: 'ui', pitch0: PITCH,
+    id: 'hub', title: 'Odaroo & Co.', place: 'the stars', scene: SP.scene, ui: 'ui', pitch0: PITCH, loud: -2.5,
     async prepare() { await S.load(); await H.load(); await SP.eggs.load(); },
     enter() { LAB.rig.position.set(0, 0, 0); LAB.rig.rotation.set(0, 0, 0); H.enter(SP.first); begun = true; if (SP.host && SP.host.ready) { S.logo.shut(); dusk = setTimeout(() => { if (!shown) run(false); }, 1500); SP.host.ready(); } else SP.show(); },
     exit() { H.exit(); if (walk) walk.end(); }, pause() {}, sleep(on) { D.sleep(on); if (on) S.video.pause(); else if (S.video.src) { const p = S.video.play(); if (p) p.catch(() => {}); } },
-    detail(n) { S.still = n >= 1; S.motes.visible = n < 2; SP.eggs.less = n; }, enterVR() { floorAt = -1; if (walk) walk.reset(); H.sink(0); S.logo.sink(0.75); D.begin(); }, exitVR() { if (walk) walk.end(); LAB.rig.position.set(0, 0, 0); LAB.rig.rotation.set(0, 0, 0); if (shown && !SP.stayHere && (SP.host || SP.front) && !(window.VRPASS && VRPASS.passing)) SP.close(); }, again,
+    detail(n) { S.still = n >= 1; S.motes.visible = n < 2; SP.eggs.less = n; }, enterVR() { floorAt = -1; if (walk) walk.reset(); H.sink(0); S.logo.sink(0.75); D.begin(); }, exitVR() { if (walk) walk.end(); D.volume(); LAB.rig.position.set(0, 0, 0); LAB.rig.rotation.set(0, 0, 0); if (shown && !SP.stayHere && (SP.host || SP.front) && !(window.VRPASS && VRPASS.passing)) SP.close(); }, again,
     frame(dt, t) {
       const vr = LAB.presenting(); if (vr) { if (floorAt !== LAB.foot.moved) { floorAt = LAB.foot.moved; LAB.rig.position.set(0, 0, 0); LAB.rig.rotation.set(0, 0, 0); LAB.rig.updateMatrixWorld(true); } height(dt); } else { roll(dt); drift(dt); LAB.rig.position.set(0, 0, 0); LAB.rig.rotation.set(0, 0, 0); eyeOnScreen(dt); }
       LAB.camera.updateWorldMatrix(true, false); LAB.camera.getWorldPosition(eye); D.frame(dt); H.frame(dt, t, eye); if (vr) SP.eggs.hands(dt); SP.eggs.frame(dt, t, eye); S.gaze = null; S.frame(dt, t, eye); warp = LAB.damp(warp, H.gone && H.seated ? 1 : 0, H.gone ? 1.4 : 4, dt); SP.U.warp.value = warp; keys(); if (vr) stroll(dt);

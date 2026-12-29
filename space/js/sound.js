@@ -44,7 +44,8 @@
   let el = null, own = false, was = 1; const H = SP.host;
   S.song = function () { if (el) return el; if (H && H.song) { el = H.song(); was = H.loud || (el ? el.volume : 1); } if (!el) { el = new Audio('../audio/catchphrases-and-misunderstandings.mp3'); el.loop = true; el.preload = 'auto'; own = true; } return el; };
   S.begin = function () { const e = S.song(); if (own && e.paused && LAB.prefs.music) { const p = e.play(); if (p) p.catch(() => {}); } S.volume(); };
-  S.volume = function () { const e = S.song(); if (e) { if (own) { e.volume = LOUD[LAB.prefs.music]; } else e.volume = Math.min(1, was * LOUD[LAB.prefs.music]); } if (bus) bus.gain.setTargetAtTime(LOUD[LAB.prefs.sound], A.ctx.currentTime, 0.05); }; LAB.onPrefs = S.volume;
+  // in VR the song is as loud as all our places (its own player is turned by ../../vrlabs/js/vr-pass.js, the page's player here)
+  S.volume = function () { const e = S.song(), P = window.VRPASS; if (e) { if (own) { e.volume = LOUD[LAB.prefs.music]; } else e.volume = Math.min(1, (P && P.on ? P.loud() : was) * LOUD[LAB.prefs.music]); } if (bus) bus.gain.setTargetAtTime(LOUD[LAB.prefs.sound], A.ctx.currentTime, 0.05); }; LAB.onPrefs = S.volume;
   S.end = function () { if (hum) hum.g.gain.setTargetAtTime(0, A.ctx.currentTime, 0.05); if (el && !own) el.volume = was; else if (el) el.pause(); };
   S.sleep = function (on) { if (own && el) { if (on) el.pause(); else S.begin(); } };
   S.time = () => (el && !el.paused && !el.ended ? el.currentTime : -1);

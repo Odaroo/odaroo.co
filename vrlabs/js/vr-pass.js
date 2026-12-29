@@ -11,6 +11,7 @@
                                        again()    the way was not open, or the player comes back: put them somewhere sensible (may be left out)
                                        font       the page's own letters
                                        media      sounds that belong to another page but are heard here (a function that returns a list; may be left out)
+                                       loud       how many dB louder this place has to be in VR (see VRPASS.loud; may be left out)
      VRPASS.can                      true while a change is possible at all
      VRPASS.open(url, { name, jp, picture })   to another place. A promise: false = not possible, go there in the old way (end VR, open the page)
      VRPASS.to(url)                  true when that address can be reached so, as far as one can know beforehand
@@ -20,6 +21,11 @@
      VRPASS.inner                    this page was opened in the frame: no opening, no door, load everything at once and then say
      VRPASS.ready(hooks)             everything is there, the session may come (the same hooks as above)
      VRPASS.step(0…1)                how far the loading is, for the ring (may be left out)
+     VRPASS.loud(dB)                 how much louder (or softer) this place has to be in VR in its present state, so that all places are heard alike. It glides
+                                       there; outside VR nothing is changed. Without a number: the factor that holds now
+     VRPASS.loud(dB, gain)           the same for one part of the sound: a GainNode of the page that is used for nothing else and stands at 1. For places whose music is
+                                       much softer than their effects: the whole is turned so that the effects are right, and the music by what it still lacks
+     VRPASS.on                       true while this page has VR
      VRPASS.passing                  true while the page is told "VR has ended" although it goes on elsewhere: do not navigate, do not close
    Today's way stays for every browser and page that cannot do it. A browser that once refused is not asked again during the visit. */
 'use strict';
@@ -41,7 +47,27 @@
   // what a page last asked of its sound is written down; while it stands still nothing of that is carried out (the headset was off, the page had put its sound to sleep, and wakes it in the very moment in which it gives VR away)
   const mute = new WeakMap(); function tame(c) { const on = c.resume, off = c.suspend; mute.set(c, { on, off, want: true }); c.resume = function () { mute.get(c).want = true; return held ? Promise.resolve() : on.call(c); }; c.suspend = function () { mute.get(c).want = false; return off.apply(c, arguments); }; return c; }
   for (const k of ['AudioContext', 'webkitAudioContext']) { const C = W[k]; if (C && !C.vrpass) { const D = new Proxy(C, { construct(t, a, n) { const c = Reflect.construct(t, a, n === D ? t : n); tones.add(c); return tame(c); }, get: (t, p) => (p === 'vrpass' ? true : Reflect.get(t, p)) }); W[k] = D; } }
-  const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { let known = false; for (const r of films) { const e = r.deref(); if (!e) films.delete(r); else if (e === this) known = true; } if (!known) films.add(new WeakRef(this)); if (held) { hushed.push(() => play.call(this).catch(() => {})); return Promise.resolve(); } return play.apply(this, arguments); };
+  const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { let known = false; for (const r of films) { const e = r.deref(); if (!e) films.delete(r); else if (e === this) known = true; } if (!known) films.add(new WeakRef(this)); if (cur) beside(this); if (held) { hushed.push(() => play.call(this).catch(() => {})); return Promise.resolve(); } return play.apply(this, arguments); };
+  /* ═══ how loud ═══
+     Our places were made in different years, some of them ten times as loud as others, and in VR one goes from one to the next with the headset on. So in VR all of them are heard
+     at the same loudness, -18 LUFS in play (measured: tools/vr-check/loud.cjs), and each says with loud(dB) what is missing or too much. For that the word "destination" leads
+     through a knob of ours: outside VR it stands at 1 and changes no sample. In VR it is turned, and what would go over the top is rounded off (no compressor: no delay, no breathing) */
+  const exit = W.BaseAudioContext && Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'destination'), knobs = new WeakMap(); let dB = 0, curve = null; const parts = new Map(), much = (x) => (cur ? Math.pow(10, (x === undefined ? dB : x) / 20) : 1);
+  if (exit) Object.defineProperty(BaseAudioContext.prototype, 'destination', { configurable: true, enumerable: true, get() { return tones.has(this) ? knob(this) : exit.get.call(this); } });
+  function knob(c) {
+    let k = knobs.get(c); if (k) return k.g; const out = exit.get.call(c); if (c.state === 'closed') return out; knobs.set(c, k = { out, g: c.createGain(), half: c.createGain(), top: c.createWaveShaper(), on: false }); k.half.gain.value = 0.5; k.half.connect(k.top);
+    if (!curve) { curve = new Float32Array(4097); for (let i = 0; i < 4097; i++) { const x = i / 1024 - 2, a = Math.abs(x); curve[i] = a < 0.8 ? x : Math.sign(x) * (0.8 + 0.19 * Math.tanh((a - 0.8) / 0.19)); } } k.top.curve = curve; k.top.connect(out); k.g.connect(out); turn(c, true); return k.g;      // up to 0.8 it is a straight line, and it never gets higher than 0.99
+  }
+  function turn(c, now) { const k = knobs.get(c); if (!k || c.state === 'closed') return; if (k.on !== !!cur) { k.on = !!cur; k.g.disconnect(); k.g.connect(k.on ? k.half : k.out); } if (now) k.g.gain.value = much(); else glide(k.g, much()); }
+  // a song that plays beside every mixer (a plain <audio>): its own volume is turned, and the page goes on reading and writing the one it wants. It can only be turned down
+  const vol = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'volume'), inside = new WeakSet(), wish = new WeakMap(), lead = W.AudioContext && W.AudioContext.prototype.createMediaElementSource;
+  function beside(e) {
+    if (cur && !inside.has(e)) { if (!wish.has(e)) { wish.set(e, vol.get.call(e)); Object.defineProperty(e, 'volume', { configurable: true, get: () => wish.get(e), set(v) { wish.set(e, +v); vol.set.call(e, Math.min(1, v * much())); } }); } vol.set.call(e, Math.min(1, wish.get(e) * much())); }
+    else if (wish.has(e)) { const v = wish.get(e); wish.delete(e); delete e.volume; vol.set.call(e, v); }
+  }
+  if (lead) W.AudioContext.prototype.createMediaElementSource = function (e) { inside.add(e); beside(e); return lead.call(this, e); };
+  function glide(g, v) { const p = g.gain, t = g.context.currentTime; p.cancelScheduledValues(t); p.setTargetAtTime(v, t, 0.15); p.setValueAtTime(v, t + 1.5); }      // half a second long, and in the end exactly there
+  function level() { for (const c of tones) turn(c); for (const [g, x] of parts) glide(g, much(x)); for (const r of films) { const e = r.deref(); if (e) beside(e); } }
   // in a frame: its pictures too, because a frame that goes has to give its memory back at once
   if (up) for (const C of [W.HTMLCanvasElement, W.OffscreenCanvas]) if (C) { const get = C.prototype.getContext; C.prototype.getContext = function (kind) { const c = get.apply(this, arguments); if (c && /webgl/.test(kind)) gls.add(c); return c; }; }
 
@@ -77,7 +103,7 @@
     own(s, 'requestAnimationFrame', (f) => { const id = B.requestAnimationFrame.call(s, (t, frame) => { L.asked.delete(id); if (cur !== L) return; if (L.tell) announce(L); f(t, frame); }); L.asked.add(id); return id; });
     own(s, 'cancelAnimationFrame', (id) => { L.asked.delete(id); B.cancelAnimationFrame.call(s, id); });
     own(s, 'end', () => { if (L.fresh) { L.fresh = 'no'; return Promise.resolve(); } return B.end.call(s); }); if (B.updateTargetFrameRate) own(s, 'updateTargetFrameRate', (r) => { L.rated = true; return B.updateTargetFrameRate.call(s, r); });
-    L.over = () => { if (cur === L) { cur = null; rest(); } }; B.addEventListener.call(s, 'end', L.over); cur = L;
+    L.over = () => { if (cur === L) { cur = null; rest(); level(); } }; B.addEventListener.call(s, 'end', L.over); cur = L; level();
   }
   // the browser tells of the hands only once, at the very start. Whoever gets the session later hears of them from us, with the first picture
   const hands = (L) => Object.assign(new Event('inputsourceschange'), { session: L.s, added: [...L.s.inputSources], removed: [] });
@@ -88,7 +114,7 @@
     try { const e = Object.assign(new Event('end'), { session: s, passing: true }); for (const h of [...L.heard]) if (h.type === 'end') call(s, h, e); } finally { P.passing = false; }
     for (const id of L.asked) B.cancelAnimationFrame.call(s, id); for (const h of L.heard) B.removeEventListener.call(s, h.type, h.fn, h.o); B.removeEventListener.call(s, 'end', L.over); for (const k of OWN) delete s[k];
     if (L.rated && L.rate && s.frameRate !== L.rate) try { const p = B.updateTargetFrameRate.call(s, L.rate); if (p && p.catch) p.catch(() => {}); } catch (e) { /* the headset's own rate */ }
-    cur = null; rest(); letGo(); still(true, true);
+    cur = null; rest(); level(); letGo(); still(true, true);
   }
   // three.js forgets the picture it drew into without giving its memory back: some hundred megabytes for every visit
   let canvas = null; function letGo() { const R = tapped, t = canvas; canvas = null; if (!R || !t || !t.isXRRenderTarget) return; try { const q = R.properties.get(t); if (!q.__hasExternalTextures) return; R.properties.get(t.texture).__webglTexture = undefined; t.dispose(); } catch (e) { console.warn('VRPASS', e); } }
@@ -145,7 +171,7 @@
   let H = null; const same = (a, b) => { const x = new URL(a, location.href), y = new URL(b, location.href); return x.origin === y.origin && x.pathname.replace(/index\.html$/, '') === y.pathname.replace(/index\.html$/, ''); };
   const me = { release, take, probe, fadeOut, toBlack, sorry, join, gone };
   function mine(s, h) {
-    hooks = Object.assign({}, hooks, h); if (h && h.loop) loop = h.loop; tap(); if (cur && cur.s === s) return s;
+    hooks = Object.assign({}, hooks, h); if (h && h.loop) loop = h.loop; if (h) P.loud(h.loud); tap(); if (cur && cur.s === s) return s;
     if (!up && !(H && H.s === s)) { H = P.hosts = { s, has: me, trail: [{ url: location.href.split('#')[0], home: true }], frame: null, next: null, busy: false }; s.addEventListener('end', ended); }
     wrap(s, false); return s;
   }
@@ -205,11 +231,12 @@
     inner: !!up, passing: false, hosts: null, no: false, log: [], trips: [], far: 0, seen: null, stay: false, door, join, mine,
     get can() { return (up ? up.door : door).can; }, get from() { return (up ? up.door : door).from; }, get way() { const f = P.from, asked = /[?&]from=arcade\b/.test(location.search); return /\/space\//.test(f) ? ['Back to the stars', '星へもどる'] : f || asked ? ['Back to the arcade', 'アーケードへもどる'] : ['To the arcade', 'アーケードへ']; },
     to(url) { try { return P.can && near(abs({ url }).url); } catch (e) { return false; } },
-    get held() { return held; }, get phase() { return phase; },
+    loud(x, g) { if (g) { if (parts.get(g) !== +x && isFinite(x)) { parts.set(g, +x); glide(g, much(+x)); } return much(+x); } if (x !== undefined && +x !== dB && isFinite(x)) { dB = +x; if (cur) level(); } return much(); },
+    get on() { return !!cur; }, get held() { return held; }, get phase() { return phase; },
     open(url, o) { try { return (up ? up.door : door).open(abs(Object.assign({}, o, { url }))); } catch (e) { console.warn('VRPASS', e); return Promise.resolve(false); } },
     back(o) { try { return (up ? up.door : door).back(abs(o || {})); } catch (e) { console.warn('VRPASS', e); return Promise.resolve(false); } },
-    ready(h) { hooks = Object.assign({}, hooks, h); if (h && h.loop) loop = h.loop; if (up) { tap(); up.door.ready(me); } }, step(k) { if (up) up.door.step(me, k); }, fail() { if (up) up.door.fail(me); },
-    test: { announce, get state() { return { cur: !!cur, phase, held, H, jobs: jobs.size, tones: tones.size, gls: gls.size }; } },
+    ready(h) { hooks = Object.assign({}, hooks, h); if (h && h.loop) loop = h.loop; if (h) P.loud(h.loud); if (up) { tap(); up.door.ready(me); } }, step(k) { if (up) up.door.step(me, k); }, fail() { if (up) up.door.fail(me); },
+    test: { announce, get state() { return { cur: !!cur, phase, held, H, jobs: jobs.size, tones: tones.size, gls: gls.size, dB, parts: [...parts].map(([g, x]) => [x, g.gain.value]), knobs: [...tones].filter((c) => c.state !== 'closed').map((c) => knobs.get(c)).filter(Boolean).map((k) => [k.g.gain.value, k.on]) }; } },
   });
   if (up && !up.door.hello(me, W)) { up = null; P.inner = false; }
 })();
