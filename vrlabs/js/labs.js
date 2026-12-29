@@ -38,11 +38,9 @@
   /* ⚠ ENTERING VR AND GOING FULL SCREEN BOTH NEED THE SAME TAP, AND FULL SCREEN USES IT UP. js/app-shell.js
      asks for full screen on every press (capture, on the document), and a granted full-screen request
      consumes the press's user activation, so the Enter VR that follows would be refused ("needs a user
-     gesture"). A press on anything marked data-xr — and, in a headset's browser, every press, since the
-     first tap there IS Enter VR — is stopped at the window, before the document's listeners hear it. */
-  const headsetUA = /OculusBrowser|Quest|Pico|Wolvic|MagicLeap|VR\b|Mobile VR/i.test(navigator.userAgent) || (/Linux (aarch64|arm)/i.test(navigator.userAgent) && !/Android/i.test(navigator.userAgent));
+     gesture"). A press on anything marked data-xr is stopped at the window, before the document's listeners hear it. */
   addEventListener('pointerdown', (e) => {
-    if (headsetUA || (e.target && e.target.closest && e.target.closest('[data-xr]'))) { e.stopPropagation(); LAB.audioWake && LAB.audioWake(); }
+    if (e.target && e.target.closest && e.target.closest('[data-xr]')) { e.stopPropagation(); LAB.audioWake && LAB.audioWake(); }
   }, { capture: true });
 
   // ═══ the renderer ═════════════════════════════════════════════════════
@@ -261,7 +259,7 @@
       ring: { t: new Float64Array(RING), p: new Float32Array(RING * 3), at: 0, n: 0 }, models: {}, bare: false, away: 0, curls: new Float32Array(4), wrist: null, arc: { t: new Float64Array(16), a: new Float32Array(16), n: 0, yaw: 0 }, two: 0, seat: { p: new T.Vector3(), q: new T.Quaternion() } };
     grip.addEventListener('connected', (e) => {
       h.src = e.data; h.name = e.data.handedness; h.side = h.name === 'left' ? -1 : 1; h.connected = !!e.data.gamepad || e.data.targetRayMode === 'tracked-pointer';
-      h.bare = !!e.data.hand; h.ring.n = 0; h.away = 0; h.two = 0; dress(h);
+      h.bare = !!e.data.hand && VRPASS.bare(e.data); h.ring.n = 0; h.away = 0; h.two = 0; dress(h);
       LAB.inputProfiles = [...new Set([...(LAB.inputProfiles || []), ...(e.data.profiles || [])])];
     });
     grip.addEventListener('disconnected', () => { h.src = null; h.connected = h.bare = false; h.buttons.fill(false); h.prev.fill(false); h.trig = h.grip01 = h.axes[0] = h.axes[1] = 0; h.beam.visible = h.dot.visible = false; });
@@ -711,7 +709,7 @@
 
   // ═══ VR on and off ════════════════════════════════════════════════════
   LAB.xrOK = false;
-  LAB.headset = headsetUA;
+  LAB.headset = !!(window.VRPASS && VRPASS.headset && VRPASS.headset(() => { LAB.headset = true; }));      // a headset's own browser (the rule is in vr-pass.js)
   /* what only a headset needs is fetched only for one: the page names those files in LAB_VR. They come one after the other, once, as soon as there is a headset */
   let kit = null; LAB.vrKit = () => kit || (kit = (window.LAB_VR || []).reduce((p, src) => p.then(() => new Promise((r) => { const s = document.createElement('script'); s.onload = s.onerror = r; s.src = src; document.head.appendChild(s); })), Promise.resolve()));
   let starting = false;
@@ -811,8 +809,6 @@
     const ask = () => navigator.xr.isSessionSupported('immersive-vr').then((ok) => { const news = !LAB.xrKnown || ok !== LAB.xrOK; LAB.xrOK = ok; LAB.xrKnown = true; document.body.classList.toggle('xrok', ok); if (ok) LAB.vrKit(); if (news && LAB.onXR) LAB.onXR(ok); }).catch(() => {});
     ask(); if (navigator.xr.addEventListener) navigator.xr.addEventListener('devicechange', ask); addEventListener('focus', () => { if (!LAB.xrOK) ask(); });      // a headset that is plugged in, or woken, after the page was opened
   }
-  // in a headset's own browser, the first tap anywhere puts you in the arcade (the same rule as Lunatide), but for the keys that open something else
-  if (LAB.headset) addEventListener('pointerup', function first(e) { if (e.target && e.target.closest && e.target.closest('[data-own]')) return; if (LAB.xrOK && !renderer.xr.isPresenting) { removeEventListener('pointerup', first); LAB.enterVR(); } });
 
   // ═══ the loop ═════════════════════════════════════════════════════════
   LAB.info = { calls: 0, tris: 0 };                // what the last picture cost, for one eye

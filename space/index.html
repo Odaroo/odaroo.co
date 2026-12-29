@@ -94,5 +94,7 @@ body.invr #note { display: none; }
 <script src="js/whale.js"></script>
 <script src="js/eggs.js"></script>
 <script src="js/space.js"></script>
+<!-- the page notices when a newer build is out, and opens itself again while nobody is playing (../vrlabs/js/vr-pass.js). ⚠ Raise BUILD with every update that goes out -->
+<script>{ const BUILD = '1'; VRPASS.newest({ mine: BUILD, rest: () => parent === window }); }</script>
 </body>
 </html>

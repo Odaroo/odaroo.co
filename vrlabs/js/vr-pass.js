@@ -25,6 +25,9 @@
                                        there; outside VR nothing is changed. Without a number: the factor that holds now
      VRPASS.loud(dB, gain)           the same for one part of the sound: a GainNode of the page that is used for nothing else and stands at 1. For places whose music is
                                        much softer than their effects: the whole is turned so that the effects are right, and the music by what it still lacks
+     VRPASS.headset(fn)              is this page open in a headset's own browser? true or false, and fn is called as soon as it is known: at once, or a moment later (never when it is none)
+     VRPASS.newest({ rest })         this page keeps itself new: it asks now and then for its own number, and opens itself again when a newer build is out and rest() says that nobody
+                                       is playing here. Never in VR, never in the frame of another place (mine, file, mark: see there)
      VRPASS.on                       true while this page has VR
      VRPASS.passing                  true while the page is told "VR has ended" although it goes on elsewhere: do not navigate, do not close
    Today's way stays for every browser and page that cannot do it. A browser that once refused is not asked again during the visit. */
@@ -103,7 +106,7 @@
     own(s, 'requestAnimationFrame', (f) => { const id = B.requestAnimationFrame.call(s, (t, frame) => { L.asked.delete(id); if (cur !== L) return; if (L.tell) announce(L); f(t, frame); }); L.asked.add(id); return id; });
     own(s, 'cancelAnimationFrame', (id) => { L.asked.delete(id); B.cancelAnimationFrame.call(s, id); });
     own(s, 'end', () => { if (L.fresh) { L.fresh = 'no'; return Promise.resolve(); } return B.end.call(s); }); if (B.updateTargetFrameRate) own(s, 'updateTargetFrameRate', (r) => { L.rated = true; return B.updateTargetFrameRate.call(s, r); });
-    L.over = () => { if (cur === L) { cur = null; rest(); level(); } }; B.addEventListener.call(s, 'end', L.over); cur = L; level();
+    L.over = () => { if (cur === L) { cur = null; rest(); level(); if (anew) setTimeout(anew, 1500, 0); } }; B.addEventListener.call(s, 'end', L.over); cur = L; level();
   }
   // the browser tells of the hands only once, at the very start. Whoever gets the session later hears of them from us, with the first picture
   const hands = (L) => Object.assign(new Event('inputsourceschange'), { session: L.s, added: [...L.s.inputSources], removed: [] });
@@ -227,12 +230,47 @@
   };
   const abs = (o) => { const c = Object.assign({}, o); if (c.url) c.url = new URL(c.url, location.href).href; if (c.picture) c.picture = new URL(c.picture, location.href).href; return c.url ? straight(c) : c; };
 
+  // ═══ every page keeps itself new ═══
+  /* A headset or a phone keeps a page open for days, and on a weak line the kept copy stands in for the page: then somebody plays yesterday's game while the new one is out. So a page asks for
+     its own number again: a moment after it opens, whenever it comes back into view, after VR and every ten minutes. Is a newer one out, it opens itself again, but only while nobody is playing
+     and nothing was pressed in the last seconds; until then it waits. The saves are not touched. The same number is tried again after ten minutes at the earliest: a line that goes on handing
+     out the old page must not make it turn in a circle. (Every worker of ours lets a request marked no-store go straight to the server.)
+       rest   () => true while nothing is going on here that somebody could lose
+       mine   the number of this page. Without it: the one in its own first script, BUILD = '…'
+       file, mark   where the newest number stands, and how to find it there. Without them: the page itself */
+  let anew = null;
+  function newest(o) {
+    if (up || anew || !/^https?:$/.test(location.protocol) || !/(^|\.)(odaroo\.(co|test)|localhost)$/.test(location.hostname)) return;
+    const mark = o.mark || /\bBUILD = '([\w.]+)'/, find = (t) => (mark.exec(t) || [])[1], mine = o.mine || find([...document.scripts].map((s) => (s.src ? '' : s.textContent)).join('\n')), KEY = 'vrpass.newest:' + location.pathname; if (!mine) return;
+    const T = P.newer = { mine, due: '', asked: 0, n: 0 }; let pressed = 0, asking = false; for (const k of ['pointerdown', 'keydown', 'touchstart']) W.addEventListener(k, () => { pressed = Date.now(); }, { capture: true, passive: true });
+    const calm = () => { try { return !document.hidden && !cur && !H && Date.now() - pressed > 8000 && !!o.rest(); } catch (e) { return false; } };
+    const again = () => { if (!T.due || !calm()) return; try { const [n, t] = (sessionStorage.getItem(KEY) || '').split('@'); if (n === T.due && Date.now() - t < 6e5) return; sessionStorage.setItem(KEY, T.due + '@' + Date.now()); if (!sessionStorage.getItem(KEY)) return; } catch (e) { return; } say('a newer build', T.due); location.reload(); };
+    anew = async (gap) => {
+      if (T.due) return again(); if (asking || document.hidden || cur || H || navigator.onLine === false || Date.now() - T.asked < gap) return; asking = true; T.asked = Date.now(); T.n++;
+      try { const r = await fetch(o.file || 'index.html', { cache: 'no-store' }), n = r.ok && !r.redirected && find(await r.text()); if (n && n.localeCompare(mine, undefined, { numeric: true }) > 0) { T.due = n; again(); } } catch (e) { /* no line: the next time */ } asking = false;
+    };
+    setTimeout(anew, 4000, 0); setInterval(anew, 15000, 6e5); document.addEventListener('visibilitychange', () => anew(2e4)); for (const k of ['focus', 'online', 'pageshow']) W.addEventListener(k, (e) => anew(e.persisted ? 0 : 2e4));
+  }
+
+  /* A headset's own browser. Some say so by their name. The Steam Frame's says it is an ordinary Linux computer with an Intel chip, as every browser on Linux does by now: its processor, asked for, gives it away,
+     and a browser on Linux that can do VR at all is taken for one too. Once known it is kept, so that the next page knows it before it builds anything */
+  const UA = navigator.userAgent, linux = /Linux/i.test(UA) && !/Android/i.test(UA), WORN = 'vrpass.headset', heads = []; let worn = /OculusBrowser|Quest|Pico|Wolvic|MagicLeap|Vive|\bVR\b/i.test(UA) || (linux && /aarch64|\barm/i.test((/Linux [^;)]*/i.exec(UA) || '') + ' ' + (navigator.platform || '')));
+  if (linux && !worn) {
+    try { worn = localStorage.getItem(WORN) === '1'; } catch (e) { /* a private window */ } const N = navigator, U = N.userAgentData, is = () => { if (worn) return; worn = true; try { localStorage.setItem(WORN, '1'); } catch (e) { /* the same */ } for (const f of heads.splice(0)) f(); };
+    if (!worn && U && U.getHighEntropyValues) U.getHighEntropyValues(['architecture']).then((v) => { if (/arm/i.test(v.architecture)) is(); }, () => {}); if (!worn && N.xr && N.xr.isSessionSupported) N.xr.isSessionSupported('immersive-vr').then((ok) => { if (ok) is(); }, () => {});
+  }
+
   const P = (W.VRPASS = {
-    inner: !!up, passing: false, hosts: null, no: false, log: [], trips: [], far: 0, seen: null, stay: false, door, join, mine,
+    headset(fn) { if (fn) { if (worn) fn(); else heads.push(fn); } return worn; },
+    inner: !!up, passing: false, hosts: null, no: false, log: [], trips: [], far: 0, seen: null, stay: false, door, join, mine, newest, newer: null,
     get can() { return (up ? up.door : door).can; }, get from() { return (up ? up.door : door).from; }, get way() { const f = P.from, asked = /[?&]from=arcade\b/.test(location.search); return /\/space\//.test(f) ? ['Back to the stars', '星へもどる'] : f || asked ? ['Back to the arcade', 'アーケードへもどる'] : ['To the arcade', 'アーケードへ']; },
     to(url) { try { return P.can && near(abs({ url }).url); } catch (e) { return false; } },
     loud(x, g) { if (g) { if (parts.get(g) !== +x && isFinite(x)) { parts.set(g, +x); glide(g, much(+x)); } return much(+x); } if (x !== undefined && +x !== dB && isFinite(x)) { dB = +x; if (cur) level(); } return much(); },
     get on() { return !!cur; }, get held() { return held; }, get phase() { return phase; },
+    /* A CONTROLLER, OR A BARE HAND? `hand` alone does not tell: in a session that asked for hand tracking SteamVR also reckons the fingers round a held controller, and the source has
+       both. A bare hand says so in its name (the standard wants a profile with "hand" in it); one without names is known by having no sticks. Every place asks here, so that a controller
+       is a controller whichever way somebody came in (2026-12-29: Edgework, opened from the arcade, saw no controllers; the arcade itself left their sticks and B unread) */
+    bare(s) { const l = (s && s.profiles) || [], g = s && s.gamepad; return l.some((n) => /(^|-)hands?(-|$)/.test(n)) || (!!(s && s.hand) && !(g && (l.length || (g.axes && g.axes.length > 1) || (g.buttons && g.buttons.length > 3)))); },
     open(url, o) { try { return (up ? up.door : door).open(abs(Object.assign({}, o, { url }))); } catch (e) { console.warn('VRPASS', e); return Promise.resolve(false); } },
     back(o) { try { return (up ? up.door : door).back(abs(o || {})); } catch (e) { console.warn('VRPASS', e); return Promise.resolve(false); } },
     ready(h) { hooks = Object.assign({}, hooks, h); if (h && h.loop) loop = h.loop; if (h) P.loud(h.loud); if (up) { tap(); up.door.ready(me); } }, step(k) { if (up) up.door.step(me, k); }, fail() { if (up) up.door.fail(me); },

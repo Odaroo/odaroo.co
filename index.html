@@ -1122,6 +1122,27 @@
     requestAnimationFrame(tick);
   }
 
+  /* ── THE PAGE KEEPS ITSELF NEW (2026-12-29, Odaroo: "only one valid, most updated version"). A headset or a phone keeps it open for days. So it asks for its own number again: a moment after it
+     opens, when it comes back into view, every ten minutes. Is a newer one out, it opens itself again, but never while a cartridge is held or goes in, a question or the sky is open, or
+     something was touched in the last seconds; until then it waits. The games do the same (their js/vr-pass.js, newest). ⚠ Raise BUILD with every update (node tools/builds.cjs says so). ── */
+  (function () {
+    var BUILD = '1', KEY = 'odaroo.arcade.newest', due = '', asked = 0, pressed = 0, busy = false;
+    function again() {
+      if (!due || document.hidden || booting() || held || loading || left || asking >= 0 || sky.on || Date.now() - pressed < 8000) return;
+      try { var was = (sessionStorage.getItem(KEY) || '').split('@'); if (was[0] === due && Date.now() - was[1] < 6e5) return; sessionStorage.setItem(KEY, due + '@' + Date.now()); if (!sessionStorage.getItem(KEY)) return; } catch (e) { return; }
+      location.reload();
+    }
+    function ask(gap) {
+      if (due) { again(); return; }
+      if (busy || document.hidden || navigator.onLine === false || Date.now() - asked < gap) return; busy = true; asked = Date.now();
+      fetch('index.html' + location.search, { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+        var n = +(/\bBUILD = '(\d+)'/.exec(t) || [])[1]; if (n > +BUILD) { due = String(n); again(); }
+      }).catch(function () { /* no line: the next time */ }).then(function () { busy = false; });
+    }
+    ['pointerdown', 'keydown'].forEach(function (k) { addEventListener(k, function () { pressed = Date.now(); }, true); });
+    setTimeout(ask, 4000, 0); setInterval(ask, 15000, 6e5); document.addEventListener('visibilitychange', function () { ask(2e4); }); ['focus', 'online'].forEach(function (k) { addEventListener(k, function () { ask(2e4); }); });
+  })();
+
   fetch(BARE ? 'https://play.odaroo.co/games.json' : 'games.json', { cache: 'no-cache' }).then(function (r) { return r.json(); })
     .then(function (list) { build(Array.isArray(list) && list.length ? list : FALLBACK); })
     .catch(function () { build(FALLBACK); });
