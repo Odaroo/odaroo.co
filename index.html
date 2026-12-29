@@ -967,7 +967,7 @@
     if (!N || loading) return;
     if (sky.on) { try { sky.frame.contentWindow.focus(); } catch (x) {} return; }
     if (asking < 0 && document.activeElement === vrGo) {   /* the key in the corner is chosen */
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); skyOpen(); return; }
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); skyGo(); return; }
       if (e.key !== 'Tab' && e.key !== 'Shift') { e.preventDefault(); vrGo.blur(); return; }
     }
     if (asking >= 0) {                           /* the question is up: the keys answer it */
@@ -1035,7 +1035,7 @@
     var f = sky.frame = document.createElement('iframe'); sky.ready = false;
     f.id = 'space'; f.title = 'Odaroo & Co. in VR'; f.setAttribute('allow', 'xr-spatial-tracking; autoplay; gamepad; gyroscope; accelerometer; fullscreen');
     f.addEventListener('load', function () { if (f === sky.frame && !skyIn()) skyFail(); });
-    f.src = 'space/'; document.body.appendChild(f);
+    f.src = 'space/' + (sky.kin ? '?vrpass=' + sky.kin : ''); document.body.appendChild(f);
   }
   function skyDrop() { var f = sky.frame; sky.frame = null; sky.ready = false; if (f && f.parentNode) f.parentNode.removeChild(f); }
   function skyFail() {                           /* nothing came: no connection */
@@ -1053,6 +1053,17 @@
     document.body.classList.add('space'); musicOn(); skyLoad();
     sky.t = setTimeout(function () { if (sky.on && !sky.up) dive.classList.add('wait'); }, 700);
     if (sky.ready) { if (sky.hmd) skyShow(); else setTimeout(skyShow, 380); }
+  }
+  /* odaroo.co itself (BARE) has no games beside it, and VR stays on from one page to the next only on one host. So from here a headset goes to the sky that stands
+     beside the games, play.odaroo.co/space/ (2026-12-28), whose Page key leads back here. Without a headset nothing changes: the sky opens over this page. */
+  function skyGo() {
+    var once = false, go = function () { if (once) return; once = true; if (BARE && sky.hmd) skyAway(); else skyOpen(); };
+    if (BARE && sky.ask && !sky.known) { sky.ask().then(go); setTimeout(go, 900); } else go();      /* pressed before we had asked whether there is one */
+  }
+  function skyAway() {
+    if (sky.on || booting() || loading || asking >= 0 || !N) return; loading = left = true;      /* back from there, or never gone: the page starts over, as after a game */
+    document.body.classList.add('space'); setTimeout(function () { dive.classList.add('wait'); }, 700); setTimeout(function () { if (left && !wasHidden && !document.hidden) location.reload(); }, 12000);
+    location.href = 'https://play.odaroo.co/space/?vr&from=front';
   }
   function skyShow() {
     if (!sky.on || sky.up || !sky.frame) return; sky.up = true; clearTimeout(sky.t); dive.classList.remove('wait');
@@ -1077,6 +1088,8 @@
     list: function () { return G.map(function (g, i) { return { slug: g.slug, title: g.title, href: hrefOf(g), color: g.color, lines: (g.lines || LINES[g.slug] || twoLines(g.tagline)).slice(0, 2), row: i < NG ? 'media' : 'social' }; }); },
     lit: function () { return G[front] ? G[front].slug : ''; },
     song: function () { return bgm; }, loud: BGM_VOL,
+    /* in VR, on the way into Inkville (a host of its own): this page, the sky in it and the game say that they belong together (space/ → vrlabs/js/vr-pass.js) */
+    join: function (d) { if (sky.kin) return sky.kin === d; try { document.domain = d; sky.kin = d; return true; } catch (e) { return false; } },
     ready: function () { sky.ready = true; if (sky.on) setTimeout(skyShow, Math.max(0, 380 - (performance.now() - sky.at))); },
     failed: function () { sky.ready = true; sky.hmd = false; skyShow(); },       /* it says why itself, on a card of its own */
     close: skyClose,
@@ -1087,13 +1100,14 @@
   /* the press: by where it began, not by a click, because the first tap on a phone also makes the page full screen and the key moves under the finger */
   var goP = null;
   vrGo.addEventListener('pointerdown', function (e) { e.stopPropagation(); goP = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { vrGo.setPointerCapture(e.pointerId); } catch (x) {} });
-  vrGo.addEventListener('pointerup', function (e) { e.stopPropagation(); var p = goP; goP = null; if (p && p.id === e.pointerId && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 40) { askTilt(); skyOpen(); } });
+  vrGo.addEventListener('pointerup', function (e) { e.stopPropagation(); var p = goP; goP = null; if (p && p.id === e.pointerId && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 40) { askTilt(); skyGo(); } });
   vrGo.addEventListener('pointercancel', function () { goP = null; });
-  vrGo.addEventListener('click', function (e) { e.stopPropagation(); if (!e.detail) skyOpen(); });   /* a screen reader's press */
+  vrGo.addEventListener('click', function (e) { e.stopPropagation(); if (!e.detail) skyGo(); });   /* a screen reader's press */
   (function () {                                 /* is there a real headset? (a phone that can split its picture in two is not one) */
     var x = navigator.xr, ua = navigator.userAgent, own = /OculusBrowser|Quest|Pico|Wolvic|MagicLeap|VR\b|Mobile VR/i.test(ua) || (/Linux (aarch64|arm)/i.test(ua) && !/Android/i.test(ua));
     if (!x || !x.isSessionSupported || (!own && /Android|iPhone|iPad|iPod/i.test(ua))) return;
-    function see() { x.isSessionSupported('immersive-vr').then(function (ok) { sky.hmd = window.odaHMD = !!ok; if (ok && !LEAN) skyLoad(); }, function () {}); }
+    function see() { return x.isSessionSupported('immersive-vr').then(function (ok) { sky.known = true; sky.hmd = window.odaHMD = !!ok; if (ok && !LEAN && !BARE) skyLoad(); }, function () {}); }
+    sky.ask = see;
     window.odaIntro.then(function () { setTimeout(function () { see(); if (x.addEventListener) x.addEventListener('devicechange', see); }, 350 + 12 * 170 + 900); });
   })();
 

@@ -750,7 +750,7 @@
     if (renderer.xr.isPresenting || starting || !navigator.xr) return;
     starting = true; LAB.audioWake();
     try {
-      const s = await (window.XRG || navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] })); window.XRG = null;
+      const s = await (window.XRG || navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] })); window.XRG = null; if (window.VRPASS) VRPASS.mine(s, LAB.pass);
       try { renderer.xr.setFramebufferScaleFactor(0.95); } catch (e) { /* the browser's own */ }
       const F = s.enabledFeatures, low = F && F.length && ![...F].includes('local-floor'); foot.low = low ? 1.6 : 0; renderer.xr.setReferenceSpaceType(low ? 'local' : 'local-floor');      // a headset that does not know where the floor is
       await renderer.xr.setSession(s);
@@ -833,6 +833,10 @@
     resize();
   }
   LAB.exitVR = () => { const s = renderer.xr.getSession(); if (s) s.end(); };
+  /* to a game's own page and back without taking VR off (js/vr-pass.js): what it has to know of us. A place hears again() when the player comes back to it,
+     or when the way was not open */
+  LAB.canPass = (url) => !!(window.VRPASS && VRPASS.to(url));
+  LAB.pass = { renderer, loop: frame, font: LAB.font, again() { const c = LAB.cur; if (c && c.again) c.again(); }, take(s) { LAB.pass.again(); window.XRG = Promise.resolve(s); return LAB.enterVR(); } };
   LAB.say = function (t) { const el = $('note'); if (!el) return; el.textContent = t; el.classList.add('on'); clearTimeout(LAB.say._t); LAB.say._t = setTimeout(() => el.classList.remove('on'), 4200); };
   if (navigator.xr && navigator.xr.isSessionSupported) {
     const ask = () => navigator.xr.isSessionSupported('immersive-vr').then((ok) => { const news = !LAB.xrKnown || ok !== LAB.xrOK; LAB.xrOK = ok; LAB.xrKnown = true; document.body.classList.toggle('xrok', ok); if (news && LAB.onXR) LAB.onXR(ok); }).catch(() => {});
@@ -872,6 +876,6 @@
     }
     LAB.frames = (LAB.frames || 0) + 1;
   }
-  LAB.start = function (id) { resize(); renderer.setAnimationLoop(frame); if (window.XRG) LAB.enterVR(); return LAB.go(id, true); };      // XRG: a session the browser has handed over already (index.html, the first lines)
+  LAB.start = function (id) { resize(); renderer.setAnimationLoop(frame); if (window.XRG) LAB.enterVR(); const p = LAB.go(id, true); if (window.VRPASS && VRPASS.inner) p.then(() => VRPASS.ready(LAB.pass)); return p; };      // XRG: a session the browser has handed over already (index.html, the first lines)
   LAB.debug = { hands, get fade() { return fadeK; }, get busy() { return busy; }, get stickHold() { return stickHold; }, frame };
 })();

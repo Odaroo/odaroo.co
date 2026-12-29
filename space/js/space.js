@@ -59,10 +59,12 @@
   SP.rest = function () { shown = false; if (LAB.presenting()) LAB.exitVR(); D.end(); S.video.pause(); document.body.classList.remove('ready'); clearTimeout(dusk); dusk = setTimeout(() => { if (!shown) run(false); }, 1200); };
   // straight from the page's button, the end of VR is the way back to the page; from the key in here you stay under this sky
   SP.enter = function (fromPage) { SP.stayHere = !fromPage; const u = navigator.userActivation; if (fromPage && u && !u.isActive) { SP.stayHere = true; document.body.classList.add('pressvr'); return; } document.body.classList.remove('pressvr'); LAB.enterVR(); };
-  SP.close = function () { if (away) return; SP.stayHere = false; if (LAB.presenting()) { LAB.exitVR(); return; } if (SP.host && SP.host.close) SP.host.close(); else location.href = '../'; };
+  SP.close = function () { if (away) return; SP.stayHere = false; if (LAB.presenting()) { LAB.exitVR(); return; } if (SP.host && SP.host.close) SP.host.close(); else location.href = SP.front && /^play\.odaroo\.co$/i.test(location.hostname) ? 'https://odaroo.co/' : '../'; };
   // off to a game or a page. With the front page underneath it is the page that goes, so its own rules hold (keeping the game on the phone, one place for the saves)
-  SP.leave = function (it) { if (away) return; away = true; SP.left = it.slug; if (SP.stay) return; const vr = LAB.presenting() || LAB.headset; if (SP.host && SP.host.leave) return SP.host.leave(it.slug, vr); const g = SP.list.find((x) => x.slug === it.slug); location.href = g.href + (vr && it.game ? (g.href.includes('?') ? '&' : '?') + 'vr' : ''); };
-  addEventListener('pageshow', (e) => { if (e.persisted && away) { away = false; H.enter(SP.left); S.logo.ready(); warp = 0; } });
+  SP.leave = function (it) { if (away) return; away = true; SP.left = it.slug; if (SP.stay) return; const vr = LAB.presenting() || LAB.headset; if (SP.passes(it)) return VRPASS.open((it.slug === 'lunatide' && /\/play\/space\//.test(location.pathname) ? '../../' : '../') + it.slug + '/?vr&from=space', { name: it.title, picture: SP.ART + 'cart-' + it.slug + '.png' }).then((ok) => { if (!ok) { away = false; SP.old = true; SP.leave(it); SP.old = false; } }); if (SP.host && SP.host.leave) return SP.host.leave(it.slug, vr); const g = SP.list.find((x) => x.slug === it.slug); location.href = g.href + (vr && it.game ? (g.href.includes('?') ? '&' : '?') + 'vr' : ''); };
+  // VR goes on in the game's page (../vrlabs/js/vr-pass.js); a page of somebody else's never can
+  SP.passes = (it) => !!it.game && !SP.old && !SP.bare && LAB.presenting() && LAB.canPass('../' + it.slug + '/');
+  const again = () => { if (away) { away = false; H.enter(SP.left); S.logo.ready(); warp = 0; } }; addEventListener('pageshow', (e) => { if (e.persisted) again(); });
 
   // ═══ the experience, as the headset's core wants it ═══════════════════════════════════════════════════════════════════════
   const HUB = (SP.hub = {
@@ -70,7 +72,7 @@
     async prepare() { await S.load(); await H.load(); await SP.eggs.load(); },
     enter() { LAB.rig.position.set(0, 0, 0); LAB.rig.rotation.set(0, 0, 0); H.enter(SP.first); begun = true; if (SP.host && SP.host.ready) { S.logo.shut(); dusk = setTimeout(() => { if (!shown) run(false); }, 1500); SP.host.ready(); } else SP.show(); },
     exit() { H.exit(); }, pause() {}, sleep(on) { D.sleep(on); if (on) S.video.pause(); else if (S.video.src) { const p = S.video.play(); if (p) p.catch(() => {}); } },
-    detail(n) { S.still = n >= 1; S.motes.visible = n < 2; SP.eggs.less = n; }, enterVR() { floorAt = -1; H.sink(0); S.logo.sink(0.75); D.begin(); }, exitVR() { LAB.rig.position.set(0, 0, 0); LAB.rig.rotation.set(0, 0, 0); if (shown && !SP.stayHere && SP.host) SP.close(); },
+    detail(n) { S.still = n >= 1; S.motes.visible = n < 2; SP.eggs.less = n; }, enterVR() { floorAt = -1; H.sink(0); S.logo.sink(0.75); D.begin(); }, exitVR() { LAB.rig.position.set(0, 0, 0); LAB.rig.rotation.set(0, 0, 0); if (shown && !SP.stayHere && (SP.host || SP.front) && !(window.VRPASS && VRPASS.passing)) SP.close(); }, again,
     frame(dt, t) {
       const vr = LAB.presenting(); if (vr) { if (floorAt !== LAB.foot.moved) { floorAt = LAB.foot.moved; LAB.rig.position.set(0, 0, 0); LAB.rig.rotation.set(0, 0, 0); LAB.rig.updateMatrixWorld(true); } LAB.locomote(LAB.rig, LAB.camera, dt); keepIn(); height(dt); } else { roll(dt); drift(dt); LAB.rig.position.set(0, 0, 0); LAB.rig.rotation.set(0, 0, 0); eyeOnScreen(dt); }
       LAB.camera.updateWorldMatrix(true, false); LAB.camera.getWorldPosition(eye); D.frame(dt); H.frame(dt, t, eye); if (vr) SP.eggs.hands(dt); SP.eggs.frame(dt, t, eye); S.gaze = null; S.frame(dt, t, eye); warp = LAB.damp(warp, H.gone && H.seated ? 1 : 0, H.gone ? 1.4 : 4, dt); SP.U.warp.value = warp; keys();
@@ -78,7 +80,8 @@
     menu: () => [{ label: 'Back to odaroo.co', act() { SP.close(); } }], picks: () => (H.seated ? [] : H.show ? [{ obj: H.show.obj, r: 0.16, act() { H.toBay(H.show); } }] : H.carts.filter((c) => c.mode === 'rest').map((c) => ({ obj: c.obj, r: 0.17, act() { H.take(c); }, focus(on) { if (on) H.light(c); } }))), back() { if (!H.putBack()) SP.close(); },
   });
   $('home').addEventListener('click', () => SP.close()); $('shelfBtn').addEventListener('click', () => { LAB.look.yawTo = 0; LAB.look.pitchTo = PITCH; still = 0; }); $('vr').addEventListener('click', () => { LAB.audioWake(); SP.enter(false); });
-  LAB.onXR = (ok) => { document.body.classList.toggle('canvr', ok); }; for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { if (begun) D.begin(); still = 0; tease(); });
+  LAB.onXR = (ok) => { document.body.classList.toggle('canvr', ok); if (ok && SP.front && !LAB.presenting()) { document.body.classList.add('pressvr'); $('hint').textContent = 'One more press: Enter VR.'; $('vr').focus({ preventScroll: true }); } }; if (LAB.xrKnown) LAB.onXR(LAB.xrOK);      // the browser may have answered before we were here
+  for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { if (begun) D.begin(); still = 0; tease(); });
   addEventListener('keydown', (e) => { if (/^Arrow/.test(e.code)) tease(); });
-  LAB.add(HUB); LAB.start('hub').then(() => { window.LAB_OK = true; });
+  LAB.pass.media = () => [D.song()]; LAB.add(HUB); LAB.start('hub').then(() => { window.LAB_OK = true; });
 })();

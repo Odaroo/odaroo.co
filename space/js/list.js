@@ -11,5 +11,7 @@ window.SPACE = window.SPACE || {};
     ['youtube', 'YOUTUBE', 'https://www.youtube.com/@whoisodaroo', 'Visuals and captures.', 'Worlds in motion.', 1], ['twitch', 'TWITCH', 'https://www.twitch.tv/odaroo', 'Odaroo, live.', 'Unscripted.', 1], ['bandcamp', 'BANDCAMP', 'https://odaroo.bandcamp.com/', 'Soundtracks.', 'Concept albums.', 1], ['soundcloud', 'SOUNDCLOUD', 'https://soundcloud.com/odaroo', 'More music by Odaroo.', 'Streaming on SoundCloud.', 1], ['discord', 'DISCORD', 'https://discord.gg/ENY6PbKT7f', 'The Odaroo & Co. community.', 'News, playtests, leaderboards.', 1],
   ].map(([slug, title, href, a, b, s]) => ({ slug, title, href, lines: [a, b], row: s ? 'social' : 'media' }));
   const bare = /^(www\.)?odaroo\.co$/i.test(location.hostname); if (bare) for (const g of own) if (!/^http/.test(g.href)) g.href = SP.FROM + g.href.replace(/^[./]+/, '');
+  SP.bare = bare;      // no games beside us there: VR cannot go on into one
+  SP.front = !P && !bare && /[?&]from=front\b/.test(location.search);      // somebody with a headset, sent on by the key on odaroo.co (../index.html, skyAway)
   SP.list = P && P.list && P.list().length ? P.list() : own; SP.first = P && P.lit ? P.lit() : SP.list[0].slug;
 })(window.SPACE);

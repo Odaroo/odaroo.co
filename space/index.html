@@ -8,6 +8,7 @@
 <!-- ODAROO.CO IN VR — by Odaroo & Co. (2026-12-28, "just make a space, not a room, but very spacey, so that there's a 360 that the user could look around").
      The front page opens this over itself in a frame of its own (ENTER VR MODE, ../index.html), so its song and the full screen go on; it also works by itself.
      Headset, hands, menu and light are the VR Arcade's, unchanged (../vrlabs/js/); everything else is in js/. Classic scripts, three.js r158, no build. See README.md. -->
+<script src="../vrlabs/js/vr-pass.js"></script>
 <script>try { if (navigator.xr && navigator.xr.addEventListener) navigator.xr.addEventListener('sessiongranted', function () { if (window.XRG || window.LAB && LAB.presenting && LAB.presenting()) return; XRG = navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] }); XRG.catch(function () { XRG = null; }); if (window.LAB && LAB.enterVR) LAB.enterVR(); }); } catch (e) { /* no VR here */ } window.XRG = null;</script>
 <style>
 :root { color-scheme: dark; }

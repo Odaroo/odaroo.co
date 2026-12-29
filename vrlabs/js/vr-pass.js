@@ -1,0 +1,208 @@
+/* VR PASS: from one of our games to the next without taking VR off.                                             by Odaroo & Co.
+   A browser ends VR together with the page that asked for it. So that page (the HOST) stays open: the next place opens in a frame over it,
+   and the host hands the running session to the page in the frame. Only one frame is ever kept, and every page in it asks the host for the
+   next change. Going back to the host's own place: its world is still there, it takes the session back and the frame goes.
+
+   Put it FIRST in the head of a page. A page that never goes into VR notices nothing of it.
+     VRPASS.mine(session, hooks)     by whoever starts VR, right after the session is there and before three.js gets it. hooks:
+                                       renderer   the three.js renderer (or a function that returns it)
+                                       loop       the function the renderer's loop calls
+                                       take(s)    start VR here with a session that is given; a promise that is kept when the world stands
+                                       again()    the way was not open, or the player comes back: put them somewhere sensible (may be left out)
+                                       font       the page's own letters
+                                       media      sounds that belong to another page but are heard here (a function that returns a list; may be left out)
+     VRPASS.can                      true while a change is possible at all
+     VRPASS.open(url, { name, jp, picture })   to another place. A promise: false = not possible, go there in the old way (end VR, open the page)
+     VRPASS.to(url)                  true when that address can be reached so, as far as one can know beforehand
+     VRPASS.back({ url, name, jp })  to where the player came from; whoever began here goes to the address given. The same promise
+     VRPASS.from                     the path of the place the player came from ('' = began here)
+     VRPASS.way                      the words for the key that leads there: [English, Japanese]
+     VRPASS.inner                    this page was opened in the frame: no opening, no door, load everything at once and then say
+     VRPASS.ready(hooks)             everything is there, the session may come (the same hooks as above)
+     VRPASS.step(0…1)                how far the loading is, for the ring (may be left out)
+     VRPASS.passing                  true while the page is told "VR has ended" although it goes on elsewhere: do not navigate, do not close
+   Today's way stays for every browser and page that cannot do it. A browser that once refused is not asked again during the visit. */
+'use strict';
+(function () {
+  const W = window, NO = 'vrpass.no', MARK = 'vrpass', LIMIT = 25000; if (W.VRPASS) return;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => performance.now(), say = (...a) => { P.log.push([Math.round(now()), ...a]); if (P.log.length > 200) P.log.shift(); };
+  const refused = () => { try { return !!sessionStorage.getItem(NO); } catch (e) { return !!P.no; } }, remember = () => { P.no = true; try { sessionStorage.setItem(NO, '1'); } catch (e) { /* a private window */ } };
+
+  // ═══ two hosts of ours that belong together (…odaroo.co). It cannot be taken back, so a page does it only when a change needs it ═══
+  let family = ''; const common = () => { const h = location.hostname.split('.'); return h.length > 2 ? h.slice(1).join('.') : ''; };
+  function join(d) { if (family) return family === d; if (!d || d !== common() || W.originAgentCluster) return false; try { document.domain = d; } catch (e) { return false; } family = d; return true; }
+  const mark = new URLSearchParams(location.search).get(MARK); if (mark && mark !== '1') join(mark);
+  let up = null; try { if (mark && parent !== W && parent.VRPASS && parent.VRPASS.hosts) up = parent.VRPASS; } catch (e) { /* somebody else's page is around this one */ }
+
+  // ═══ what makes a noise or keeps going here, so that it can be put to sleep while the player is elsewhere ═══
+  const tones = new Set(), films = new Set(), gls = new Set(), hushed = [];
+  for (const k of ['AudioContext', 'webkitAudioContext']) { const C = W[k]; if (C && !C.vrpass) { const D = new Proxy(C, { construct(t, a, n) { const c = Reflect.construct(t, a, n === D ? t : n); tones.add(c); return c; }, get: (t, p) => (p === 'vrpass' ? true : Reflect.get(t, p)) }); W[k] = D; } }
+  const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { let known = false; for (const r of films) { const e = r.deref(); if (!e) films.delete(r); else if (e === this) known = true; } if (!known) films.add(new WeakRef(this)); return play.apply(this, arguments); };
+  // in a frame: its pictures too, because a frame that goes has to give its memory back at once
+  if (up) for (const C of [W.HTMLCanvasElement, W.OffscreenCanvas]) if (C) { const get = C.prototype.getContext; C.prototype.getContext = function (kind) { const c = get.apply(this, arguments); if (c && /webgl/.test(kind)) gls.add(c); return c; }; }
+
+  /* the page's own clock. While somebody else has the session this page stands still; and in a frame that loads, a browser that gives no
+     pictures to pages while VR runs must not stop the loading: after a tenth of a second without one we go on by ourselves */
+  let held = false, eager = !!up, tick = 0, timer = 0, job = 1e9; const jobs = new Map();
+  function clock() {
+    const raf = W.requestAnimationFrame, caf = W.cancelAnimationFrame; if (raf.vrpass) return;
+    const run = (n, t) => { if (n !== tick) return; tick++; clearTimeout(timer); if (held) return; const list = [...jobs.values()]; jobs.clear(); for (const f of list) try { f(t); } catch (e) { setTimeout(() => { throw e; }); } };
+    clock.arm = () => { const n = tick; raf.call(W, (t) => run(n, t)); clearTimeout(timer); if (eager) timer = setTimeout(() => run(n, now()), 100); };
+    W.requestAnimationFrame = function (f) { const id = ++job; jobs.set(id, f); if (jobs.size === 1 && !held) clock.arm(); return id; }; W.requestAnimationFrame.vrpass = true;
+    W.cancelAnimationFrame = function (id) { if (!jobs.delete(id)) caf.call(W, id); };
+  }
+  if (up) clock();
+  function still(on) {
+    clock(); if (held === on) return; held = on; tick++; clearTimeout(timer);
+    if (on) {
+      for (const c of tones) if (c.state === 'closed') tones.delete(c); else if (c.state === 'running') { hushed.push(() => c.resume().catch(() => {})); c.suspend().catch(() => {}); }
+      for (const e of new Set([...document.querySelectorAll('video,audio'), ...[...films].map((r) => r.deref()), ...(the(hooks.media) || [])])) if (e && !e.paused) { hushed.push(() => play.call(e).catch(() => {})); e.pause(); }
+    } else { for (const f of hushed.splice(0)) f(); if (jobs.size) clock.arm(); }
+  }
+  function gone() { for (const c of tones) if (c.state !== 'closed') c.close().catch(() => {}); for (const g of gls) { const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } }
+
+  // ═══ the session, while this page has it: everything that is hung on it is written down, so that it can all be taken off again ═══
+  let cur = null, hooks = {}; const OWN = ['addEventListener', 'removeEventListener', 'requestAnimationFrame', 'cancelAnimationFrame', 'updateTargetFrameRate', 'end'];
+  const own = (s, k, v) => Object.defineProperty(s, k, { value: v, configurable: true, writable: true }), big = (o) => !!(o && (o === true || o.capture)), call = (s, h, e) => { try { typeof h.fn === 'function' ? h.fn.call(s, e) : h.fn.handleEvent(e); } catch (x) { console.error(x); } };
+  function wrap(s, given) {
+    if (given) for (const k of OWN) delete s[k];      // what a page left on it that went without a word. (A session fresh from the browser is left as it is: some bring their own functions along)
+    const B = {}; for (const k of OWN) B[k] = s[k]; const L = { s, B, heard: [], asked: new Set(), rate: s.frameRate, tell: given, fresh: given };      // fresh: a start that fails says so by ending VR; that must not reach the headset
+    own(s, 'addEventListener', (type, fn, o) => { if (fn && !L.heard.some((h) => h.type === type && h.fn === fn && big(h.o) === big(o))) L.heard.push({ type, fn, o }); if (type === 'inputsourceschange' && given && !L.tell) setTimeout(() => { if (cur === L && L.heard.some((h) => h.fn === fn)) call(s, { fn }, hands(L)); }); return B.addEventListener.call(s, type, fn, o); });
+    own(s, 'removeEventListener', (type, fn, o) => { L.heard = L.heard.filter((h) => !(h.type === type && h.fn === fn && big(h.o) === big(o))); return B.removeEventListener.call(s, type, fn, o); });
+    own(s, 'requestAnimationFrame', (f) => { const id = B.requestAnimationFrame.call(s, (t, frame) => { L.asked.delete(id); if (cur !== L) return; if (L.tell) announce(L); f(t, frame); }); L.asked.add(id); return id; });
+    own(s, 'cancelAnimationFrame', (id) => { L.asked.delete(id); B.cancelAnimationFrame.call(s, id); });
+    own(s, 'end', () => { if (L.fresh) { L.fresh = 'no'; return Promise.resolve(); } return B.end.call(s); }); if (B.updateTargetFrameRate) own(s, 'updateTargetFrameRate', (r) => { L.rated = true; return B.updateTargetFrameRate.call(s, r); });
+    L.over = () => { if (cur === L) { cur = null; rest(); } }; B.addEventListener.call(s, 'end', L.over); cur = L;
+  }
+  // the browser tells of the hands only once, at the very start. Whoever gets the session later hears of them from us, with the first picture
+  const hands = (L) => Object.assign(new Event('inputsourceschange'), { session: L.s, added: [...L.s.inputSources], removed: [] });
+  function announce(L) { L.tell = false; const e = hands(L); for (const h of [...L.heard]) if (h.type === 'inputsourceschange') call(L.s, h, e); }
+  function release() {
+    const L = cur; if (!L) return; const { s, B } = L; P.passing = true; own(s, 'end', () => Promise.resolve());
+    try { const e = Object.assign(new Event('end'), { session: s, passing: true }); for (const h of [...L.heard]) if (h.type === 'end') call(s, h, e); } finally { P.passing = false; }
+    for (const id of L.asked) B.cancelAnimationFrame.call(s, id); for (const h of L.heard) B.removeEventListener.call(s, h.type, h.fn, h.o); B.removeEventListener.call(s, 'end', L.over); for (const k of OWN) delete s[k];
+    if (L.rated && L.rate && s.frameRate !== L.rate) try { const p = B.updateTargetFrameRate.call(s, L.rate); if (p && p.catch) p.catch(() => {}); } catch (e) { /* the headset's own rate */ }
+    cur = null; rest(); letGo(); still(true);
+  }
+  // three.js forgets the picture it drew into without giving its memory back: some hundred megabytes for every visit
+  let canvas = null; function letGo() { const R = tapped, t = canvas; canvas = null; if (!R || !t || !t.isXRRenderTarget) return; try { const q = R.properties.get(t); if (!q.__hasExternalTextures) return; R.properties.get(t.texture).__webglTexture = undefined; t.dispose(); } catch (e) { console.warn('VRPASS', e); } }
+  // would the browser take this page's picture? Asked before anything is given away
+  async function probe(s) { const R = the(hooks.renderer), g = R.getContext(); if (g.isContextLost()) throw new Error('no picture'); if (g.makeXRCompatible) await g.makeXRCompatible(); if (s.renderState.layers !== undefined && W.XRWebGLBinding) new W.XRWebGLBinding(s, g); else new W.XRWebGLLayer(s, g, { framebufferScaleFactor: 0.1, antialias: false, depth: false, stencil: false }); }
+  async function take(s) {
+    still(false); eager = false; wrap(s, true); tap(); go('first'); let ok; try { ok = await Promise.race([Promise.resolve(hooks.take(s)), sleep(12000).then(() => false)]); } catch (e) { rest(); throw e; }
+    const R = tapped, no = cur && cur.fresh === 'no'; if (cur) cur.fresh = false; if (no || ok === false || !R || !R.xr.isPresenting || R.xr.getSession() !== s) { rest(); throw new Error('the session was not taken'); } W.focus(); return fadeIn();
+  }
+
+  // ═══ the picture in between: the old world goes dark, a small quiet place with the name of the next one, black, the new world comes up ═══
+  let tapped = null, set = null, loop = null, phase = '', since = 0, spun = 0, ran = 0, K = null, card = null, done = null, far = 0, line = 0; const the = (x) => (typeof x === 'function' ? x() : x);
+  function tap() { const R = the(hooks.renderer); if (!R || R === tapped) return; tapped = R; const was = R.xr.setAnimationLoop; set = (f) => was.call(R.xr, f); R.xr.setAnimationLoop = (f) => { loop = f; if (!phase) set(f); }; }
+  function go(p) { phase = p; since = now(); ran = -1; if (done) { done(); done = null; } if (set) set(spin); }
+  function rest() { if (!phase) return; phase = ''; card = null; if (done) { done(); done = null; } if (set) set(loop); }
+  const until = (ms) => Promise.race([new Promise((r) => { done = r; }), sleep(ms)]);      // a headset that lies on the table draws nothing: then we do not wait for pictures
+  function build() {
+    const T = W.THREE, flat = (o) => new T.MeshBasicMaterial(Object.assign({ transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false, side: T.DoubleSide }, o));
+    const mesh = (g, m, n, to) => { const o = new T.Mesh(g, m); o.frustumCulled = false; o.renderOrder = n; to.add(o); return o; }; K = { scene: new T.Scene(), cam: new T.PerspectiveCamera(70, 1, 0.05, 100), room: new T.Group(), card: new T.Group() };
+    K.dark = mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { k: { value: 0 } }, vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'uniform float k; void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, k); }' }), 1, K.scene);
+    K.ring = mesh(new T.RingGeometry(1.98, 2, 90).rotateX(-Math.PI / 2), flat({ color: 0x7f93b8 }), 2, K.room); const at = []; for (let i = 0; i < 46; i++) { const a = i * 2.39996, y = ((i * 7) % 46) / 46; at.push(Math.cos(a) * (3.2 + (i % 5) * 0.5), 0.15 + y * 3.1, Math.sin(a) * (3.2 + (i % 5) * 0.5)); }
+    K.dust = new T.Points(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(at, 3)), new T.PointsMaterial({ color: 0x9fb2d6, size: 0.028, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false })); K.dust.frustumCulled = false; K.dust.renderOrder = 2; K.room.add(K.dust);
+    K.page = document.createElement('canvas'); K.page.width = 1024; K.page.height = 256; K.words = new T.CanvasTexture(K.page); K.words.colorSpace = T.SRGBColorSpace; K.text = mesh(new T.PlaneGeometry(0.96, 0.24), flat({ map: K.words }), 4, K.card); K.pic = mesh(new T.PlaneGeometry(1, 1), flat({}), 3, K.card); K.pic.visible = false;
+    K.bed = mesh(new T.RingGeometry(0.040, 0.0445, 60, 1, 0, Math.PI * 2), flat({ color: 0x39435a }), 3, K.card); K.way = mesh(new T.RingGeometry(0.040, 0.0445, 60, 1, Math.PI / 2, -Math.PI * 2), flat({ color: 0xdfe8fb }), 4, K.card); K.bed.position.y = K.way.position.y = -0.2; K.scene.add(K.room, K.card);
+  }
+  function write(a, b, plate) { const c = K.page.getContext('2d'), F = hooks.font || 'sans-serif'; c.clearRect(0, 0, 1024, 256); if (plate) { c.fillStyle = 'rgba(6, 8, 14, 0.88)'; c.beginPath(); (c.roundRect || c.rect).call(c, 4, b ? 28 : 66, 1016, b ? 206 : 124, 28); c.fill(); } c.textAlign = 'center'; c.textBaseline = 'middle'; const put = (t, y, px, col) => { c.fillStyle = col; do { c.font = px + 'px ' + F; px -= 2; } while (px > 16 && c.measureText(t).width > (plate ? 930 : 980)); c.fillText(t, 512, y); }; if (a) put(a, b ? 92 : 128, 72, '#eef3ff'); if (b) put(b, 184, 44, '#aab8d6'); K.words.needsUpdate = true; }
+  function show(o) {
+    if (!K) build(); write(o.name || '', o.jp || ''); K.pic.visible = false; K.pic.src = o.picture || ''; if (!o.picture) return; const src = o.picture;
+    new W.THREE.TextureLoader().load(src, (t) => { if (!K || K.pic.src !== src || !t.image) return t.dispose(); t.colorSpace = W.THREE.SRGBColorSpace; const a = t.image.width / t.image.height || 1, h = 0.36; if (K.pic.material.map) K.pic.material.map.dispose(); K.pic.material.map = t; K.pic.material.needsUpdate = true; K.pic.scale.set(h * a, h, 1); K.pic.position.y = 0.32; K.pic.visible = true; }, undefined, () => {});
+  }
+  // the small place stands where the player looks at that moment, and then stays there
+  function stand(f, R, high) { const sp = R.xr.getReferenceSpace(), p = f && sp && f.getViewerPose(sp); if (!p) return false; const m = p.transform.matrix, up9 = Math.abs(m[9]) > 0.9, x = up9 ? m[4] * Math.sign(m[9]) : -m[8], z = up9 ? m[6] * Math.sign(m[9]) : -m[10], n = Math.hypot(x, z) || 1, px = m[12], py = m[13], pz = m[14]; K.room.position.set(px, 0, pz); K.card.position.set(px + x / n * 1.5, py + (high || -0.08), pz + z / n * 1.5); K.card.lookAt(px, py + (high || -0.08), pz); return true; }
+  function spin(t, f) {
+    const R = tapped, T = W.THREE, rt = R.getRenderTarget(), ms = now(), k = (ms - since) / 1000, dt = Math.min(0.05, (ms - spun) / 1000); spun = ms; ran = ran < 0 ? 0 : ran + dt; if (rt && rt.isXRRenderTarget) canvas = rt; if (!K) build(); let world = false, dark = 1, room = 0, words = 0, end = null;
+    if (phase === 'out') { world = true; dark = Math.min(1, ran / 0.3); if (dark === 1) end = () => { go('wait'); }; }
+    else if (phase === 'wait') { if (!card) card = stand(f, R) ? 1 : 0; room = Math.min(1, Math.max(0, k - (K.quiet ? 0.6 : 0)) / 0.35); words = K.quiet ? 0 : room; }
+    else if (phase === 'black') { room = K.quiet ? 0 : Math.max(0, 1 - k / 0.18); words = room; if (k > (K.quiet ? 0.02 : 0.2)) end = () => { if (done) { done(); done = null; } }; }
+    else if (phase === 'first') { if (k > 0.6) { if (!card) card = stand(f, R) ? 1 : 0; room = Math.min(1, (k - 0.6) / 0.4); } }      // a start that takes a moment longer: at least the floor
+    else if (phase === 'in') { world = true; dark = 1 - Math.min(1, ran / 0.45); if (dark === 0) end = rest; }
+    else if (phase === 'sorry') { world = true; dark = 1 - Math.min(1, k / 0.45); if (!line) { line = 1; stand(f, R, -0.02); } words = Math.min(1, k / 0.4, (4 - k) / 0.5); if (k > 4) end = rest; }
+    if (world && loop) loop(t, f); const P0 = phase; if (!P0) return;      // the world itself may have ended VR just now
+    K.dark.visible = world && dark > 0; K.dark.material.uniforms.k.value = dark; K.room.visible = room > 0; K.ring.material.opacity = 0.30 * room; K.dust.material.opacity = 0.42 * room; K.card.visible = words > 0; K.text.material.opacity = words; K.pic.material.opacity = words;
+    K.bed.visible = K.way.visible = phase !== 'sorry'; if (K.bed.visible) { far += (P.far - far) * (1 - Math.exp(-3 * dt)); K.bed.material.opacity = K.way.material.opacity = words; K.way.geometry.setDrawRange(0, Math.round(Math.min(1, far) * 60) * 6); } if (phase === 'sorry') { K.pic.visible = false; }
+    const keep = R.autoClear, auto = R.xr.cameraAutoUpdate, col = R.getClearColor(new T.Color()), a = R.getClearAlpha(), X = R.xr.getCamera(); R.setRenderTarget(rt); R.xr.cameraAutoUpdate = true; if (!world) { R.setScissorTest(false); R.setClearColor(0, 1); R.clear(true, true, true); } R.autoClear = false;
+    if (X.near > 0 && X.far > X.near) { K.cam.near = X.near; K.cam.far = X.far; } if (!world || K.dark.visible || words > 0) R.render(K.scene, K.cam);      // also when it is all black: only a drawn scene reaches the headset, an empty clear does not
+    R.setClearColor(col, a); R.autoClear = keep; R.xr.cameraAutoUpdate = auto; if (P.seen) P.seen(phase, dark, k); if (end) end();
+  }
+  async function fadeOut(o) { tap(); card = null; line = 0; far = 0; P.far = 0; show(o); K.quiet = !!o.quiet; go('out'); await until(1500); if (phase === 'out') go('wait'); }
+  async function toBlack() { if (phase !== 'wait') return; const k = K.quiet ? 0 : since + 900 - now(); if (k > 0) await sleep(k); if (phase !== 'wait') return; go('black'); await until(900); await sleep(0); }      // the last black picture has to be on its way before anything is taken apart
+  function fadeIn() { if (phase === 'first') go('in'); }
+  function sorry(jp) { if (!K) build(); write('It did not open. Try again.', jp ? 'うまくいきませんでした。もう一度どうぞ。' : '', true); line = 0; go('sorry'); if (hooks.again) try { hooks.again(); } catch (e) { console.error(e); } }
+
+  // ═══ the host: it asked for the session, so it stays, and it leads everybody from place to place ═══
+  let H = null; const same = (a, b) => { const x = new URL(a, location.href), y = new URL(b, location.href); return x.origin === y.origin && x.pathname.replace(/index\.html$/, '') === y.pathname.replace(/index\.html$/, ''); };
+  const me = { release, take, probe, fadeOut, toBlack, sorry, join, gone };
+  function mine(s, h) {
+    hooks = Object.assign({}, hooks, h); if (h && h.loop) loop = h.loop; tap(); if (cur && cur.s === s) return s;
+    if (!up && !(H && H.s === s)) { H = P.hosts = { s, has: me, trail: [{ url: location.href.split('#')[0], home: true }], frame: null, next: null, busy: false }; s.addEventListener('end', ended); }
+    wrap(s, false); return s;
+  }
+  function ended() {      // the player took VR off, or the headset did
+    const h = H; if (!h) return; H = P.hosts = null; if (h.next) { drop(h.next); h.next = null; if (h.wake) h.wake('ended'); }
+    if (!h.frame) { if (h.busy && hooks.again) setTimeout(() => { try { hooks.again(); } catch (e) { console.error(e); } }); return; }      // on the way out, and VR ended: this place is in use again
+    const top = h.trail[h.trail.length - 1];
+    say('left VR in', top.page); const u = new URL(top.page, location.href); u.search = u.hash = ''; if (P.stay) return; try { W.top.location.href = u.href; } catch (e) { location.href = u.href; }
+  }
+  function drop(F) { try { F.kit && F.kit.gone(); } catch (e) { /* it is not there any more */ } F.kit = null; F.el.remove(); }
+  // a page of a sister host: everybody who has a part in it has to say that they belong together, from the outermost page to the frame
+  function sisters(u) { if (u.origin === location.origin) return true; const d = common(); if (!d || u.hostname.split('.').slice(1).join('.') !== d || u.protocol !== location.protocol || W.originAgentCluster) return false; if (family) return family === d; const F = H.frame; try { if (F && F.kit && !F.kit.join(d)) return false; } catch (e) { return false; } let round = null; try { round = parent !== W && (parent.VRPASS || parent.ODA_SPACE); } catch (e) { /* somebody else's page around ours: it takes no part */ } if (round && !(round.join && round.join(d))) return false; return join(d); }
+  // play.…/inkville/ is only a window onto inkville.…: in our frame that page is opened itself, and the address the player knows is kept for when VR ends
+  function straight(o) { const u = new URL(o.url), m = /^\/inkville\/(index\.html)?$/.test(u.pathname) && /^play\./.test(u.host); if (m && u.host === location.host.replace(/^inkville\./, 'play.')) { o.page = u.origin + '/inkville/'; u.host = u.host.replace(/^play\./, 'inkville.'); u.pathname = '/'; o.url = u.href; } return o; }
+  const near = (url) => { const u = new URL(url); return u.origin === location.origin || !W.originAgentCluster && !!common() && u.protocol === location.protocol && u.hostname.split('.').slice(1).join('.') === common(); };
+  function mount(u, o) {
+    const f = document.createElement('iframe'), F = { el: f, kit: null, page: o.page || u.href }; f.title = o.name || ''; f.allow = 'xr-spatial-tracking; autoplay; fullscreen; gamepad; gyroscope; accelerometer; clipboard-write; web-share; display-capture'; f.allowFullscreen = true; f.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;border:0;margin:0;padding:0;z-index:2147483000;background:#000;opacity:0;pointer-events:none';
+    u.searchParams.set(MARK, family || '1'); f.src = u.href; f.addEventListener('load', () => { F.loaded = now(); }); document.documentElement.appendChild(f); return F;      // not into the body: Inkville moves what lies there, and a frame that is moved loads again
+  }
+  // waiting for the page in the frame: 'ready', or why not
+  async function wait(F) {
+    const t0 = now(); let n = 0, sign = t0, status = 0; for (;;) {
+      if (!H) return 'ended'; if (F.ready) return 'ready'; if (F.bad) return 'bad'; const t = now(); let ms = 60; try { const w = F.el.contentWindow, q = w.performance.getEntriesByType('resource').length; if (q !== n) { n = q; sign = t; } status = (w.performance.getEntriesByType('navigation')[0] || {}).responseStatus || status; } catch (e) { /* not a page of ours */ }
+      let new1 = false; try { new1 = !!F.el.contentDocument.querySelector('plaintext'); } catch (e) { new1 = !!family && t - F.loaded < 3000; }      // the first visit after an update: that page is about to open itself once more
+      if (F.loaded && !F.kit && !new1 && t - Math.max(t0, F.loaded) > 300) return status && status < 400 ? 'stranger' : 'bad'; if (F.trouble && F.loaded && t - sign > 6000) return 'bad'; if (t - t0 > LIMIT) return 'late';
+      const k = F.at != null ? 0.35 + 0.6 * F.at : (F.loaded ? 0.5 : 0) + 0.45 * (1 - Math.exp(-(t - t0) / 6000)); try { H.has.far(Math.max(0.04, k)); } catch (e) { /* it draws no ring */ } await Promise.race([sleep(ms), new Promise((r) => { H && (H.wake = r); })]);
+    }
+  }
+  async function travel(to, back) {      // to: { url, name, jp, picture, home }
+    if (!H || refused()) return false; if (H.busy) return true; const h = H, was = h.has, u = new URL(to.url, location.href), home = to.home || same(u.href, h.trail[0].url), t0 = now(); if (!home && !sisters(u)) return false; h.busy = true; let F = null, why = 'ready', next = me; const rec = { to: u.pathname, home }; P.trips.push(rec);
+    try {
+      say('go', u.href); await was.fadeOut(Object.assign({ quiet: home }, to)); rec.dark = Math.round(now() - t0); if (!H) return true;
+      // all our pages carry this file: one that stands there without it has lost it on the way (a weak line), so the page is fetched once more before VR is given up
+      if (!home) for (let n = 0; n < 2; n++) { F = h.next = mount(u, to); why = await wait(F); next = F.kit; if (why !== 'stranger' || n || !H) break; say('once more', u.href); drop(F); }
+      rec.loaded = Math.round(now() - t0); say(why, u.href); if (!H) return true;
+      if (why === 'ready') try { await next.probe(h.s); } catch (e) { why = 'refused'; say(String(e)); } if (!H) return true;
+      if (why !== 'ready') { h.next = null; if (F) drop(F); if (why === 'refused') remember(); if (why === 'stranger') { was.calm(); return false; } was.sorry(to.jp); return true; }
+      await was.toBlack(); if (!H) return true; const t1 = now(); was.release(); const old = h.frame;
+      try { h.has = next; if (F) F.el.style.opacity = 1; await next.take(h.s); } catch (e) {      // the browser, or the game, said no after all: everybody back to where they were
+        say('refused', String(e)); console.warn('VRPASS', e); remember(); if (!H) return true; try { next.release(); } catch (x) { /* it never had it */ } h.has = was; h.next = null; if (F) drop(F); await was.take(h.s); was.sorry(to.jp); return true;
+      }
+      rec.gap = Math.round(now() - t1); rec.all = Math.round(now() - t0); if (!H) return true; h.next = null; h.frame = F; if (F) { F.el.style.pointerEvents = ''; try { F.el.focus(); } catch (e) { /* no matter */ } } if (old) drop(old);
+      if (back) h.trail.pop(); else h.trail.push({ url: to.url, page: F ? F.page : to.url, name: to.name, jp: to.jp, picture: to.picture }); if (home) h.trail.length = 1; else h.trail[h.trail.length - 1].page = F.page; say('there', u.href); return true;
+    } finally { h.busy = false; h.next = null; }
+  }
+  me.far = (k) => { P.far = Math.max(P.far, k); }; me.calm = () => { if (phase) { phase = ''; go('sorry'); since -= 4000; } };
+  // what the pages in the frame ask of the host. (Trouble: a script that did not come is told on the way down only; a missing picture does not matter)
+  const door = {
+    hello(kit, w) { const F = H && H.next; if (!F || F.el.contentWindow !== w) return false; F.kit = kit; for (const k of ['error', 'unhandledrejection']) w.addEventListener(k, (e) => { const n = e.target && e.target.tagName; if (!n || n === 'SCRIPT') F.trouble = true; }, true); w.addEventListener('pagehide', () => { if (!H || H.frame !== F) return; say('the frame went by itself'); H.frame = null; F.kit = null; F.el.remove(); H.has = me; H.trail.length = 1; me.take(H.s).catch(() => H && H.s.end()); }); return true; },
+    ready(kit) { const F = H && H.next; if (F && F.kit === kit) { F.ready = true; if (H.wake) H.wake(); } }, step(kit, k) { const F = H && H.next; if (F && F.kit === kit) F.at = k; }, fail(kit) { const F = H && H.next; if (F && F.kit === kit) { F.bad = true; if (H.wake) H.wake(); } },
+    open: (o) => travel(o, false), back(o) { if (!H) return Promise.resolve(false); const t = H.trail; return t.length > 1 ? travel(t[t.length - 2], true) : o && o.url ? travel(o, false) : Promise.resolve(false); }, get can() { return !!H && !refused(); }, get from() { const t = H && H.trail; return t && t.length > 1 ? new URL(t[t.length - 2].url, location.href).pathname : ''; },
+  };
+  const abs = (o) => { const c = Object.assign({}, o); if (c.url) c.url = new URL(c.url, location.href).href; if (c.picture) c.picture = new URL(c.picture, location.href).href; return c.url ? straight(c) : c; };
+
+  const P = (W.VRPASS = {
+    inner: !!up, passing: false, hosts: null, no: false, log: [], trips: [], far: 0, seen: null, stay: false, door, join, mine,
+    get can() { return (up ? up.door : door).can; }, get from() { return (up ? up.door : door).from; }, get way() { const f = P.from, asked = /[?&]from=arcade\b/.test(location.search); return /\/space\//.test(f) ? ['Back to the stars', '星へもどる'] : f || asked ? ['Back to the arcade', 'アーケードへもどる'] : ['To the arcade', 'アーケードへ']; },
+    to(url) { try { return P.can && near(abs({ url }).url); } catch (e) { return false; } },
+    get held() { return held; }, get phase() { return phase; },
+    open(url, o) { try { return (up ? up.door : door).open(abs(Object.assign({}, o, { url }))); } catch (e) { console.warn('VRPASS', e); return Promise.resolve(false); } },
+    back(o) { try { return (up ? up.door : door).back(abs(o || {})); } catch (e) { console.warn('VRPASS', e); return Promise.resolve(false); } },
+    ready(h) { hooks = Object.assign({}, hooks, h); if (h && h.loop) loop = h.loop; if (up) { tap(); up.door.ready(me); } }, step(k) { if (up) up.door.step(me, k); }, fail() { if (up) up.door.fail(me); },
+    test: { announce, get state() { return { cur: !!cur, phase, held, H, jobs: jobs.size, tones: tones.size, gls: gls.size }; } },
+  });
+  if (up && !up.door.hello(me, W)) { up = null; P.inner = false; }
+})();
