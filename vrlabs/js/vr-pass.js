@@ -27,6 +27,8 @@
   const W = window, NO = 'vrpass.no', MARK = 'vrpass', LIMIT = 25000; if (W.VRPASS) return;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => performance.now(), say = (...a) => { P.log.push([Math.round(now()), ...a]); if (P.log.length > 200) P.log.shift(); };
   const refused = () => { try { return !!sessionStorage.getItem(NO); } catch (e) { return !!P.no; } }, remember = () => { P.no = true; try { sessionStorage.setItem(NO, '1'); } catch (e) { /* a private window */ } };
+  // a no of the browser is remembered at once; a mistake of a page of ours only when it comes twice, or one game that stumbles would take VR from all the others
+  let slips = 0; const no = (e) => { if (Object.prototype.toString.call(e) === '[object DOMException]' || ++slips > 1) remember(); };
 
   // ═══ two hosts of ours that belong together (…odaroo.co). It cannot be taken back, so a page does it only when a change needs it ═══
   let family = ''; const common = () => { const h = location.hostname.split('.'); return h.length > 2 ? h.slice(1).join('.') : ''; };
@@ -36,26 +38,29 @@
 
   // ═══ what makes a noise or keeps going here, so that it can be put to sleep while the player is elsewhere ═══
   const tones = new Set(), films = new Set(), gls = new Set(), hushed = [];
-  for (const k of ['AudioContext', 'webkitAudioContext']) { const C = W[k]; if (C && !C.vrpass) { const D = new Proxy(C, { construct(t, a, n) { const c = Reflect.construct(t, a, n === D ? t : n); tones.add(c); return c; }, get: (t, p) => (p === 'vrpass' ? true : Reflect.get(t, p)) }); W[k] = D; } }
-  const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { let known = false; for (const r of films) { const e = r.deref(); if (!e) films.delete(r); else if (e === this) known = true; } if (!known) films.add(new WeakRef(this)); return play.apply(this, arguments); };
+  // what a page last asked of its sound is written down; while it stands still nothing of that is carried out (the headset was off, the page had put its sound to sleep, and wakes it in the very moment in which it gives VR away)
+  const mute = new WeakMap(); function tame(c) { const on = c.resume, off = c.suspend; mute.set(c, { on, off, want: true }); c.resume = function () { mute.get(c).want = true; return held ? Promise.resolve() : on.call(c); }; c.suspend = function () { mute.get(c).want = false; return off.apply(c, arguments); }; return c; }
+  for (const k of ['AudioContext', 'webkitAudioContext']) { const C = W[k]; if (C && !C.vrpass) { const D = new Proxy(C, { construct(t, a, n) { const c = Reflect.construct(t, a, n === D ? t : n); tones.add(c); return tame(c); }, get: (t, p) => (p === 'vrpass' ? true : Reflect.get(t, p)) }); W[k] = D; } }
+  const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { let known = false; for (const r of films) { const e = r.deref(); if (!e) films.delete(r); else if (e === this) known = true; } if (!known) films.add(new WeakRef(this)); if (held) { hushed.push(() => play.call(this).catch(() => {})); return Promise.resolve(); } return play.apply(this, arguments); };
   // in a frame: its pictures too, because a frame that goes has to give its memory back at once
   if (up) for (const C of [W.HTMLCanvasElement, W.OffscreenCanvas]) if (C) { const get = C.prototype.getContext; C.prototype.getContext = function (kind) { const c = get.apply(this, arguments); if (c && /webgl/.test(kind)) gls.add(c); return c; }; }
 
   /* the page's own clock. While somebody else has the session this page stands still; and in a frame that loads, a browser that gives no
-     pictures to pages while VR runs must not stop the loading: after a tenth of a second without one we go on by ourselves */
-  let held = false, eager = !!up, tick = 0, timer = 0, job = 1e9; const jobs = new Map();
+     pictures to pages while VR runs must not stop the loading: after a tenth of a second without one we go on by ourselves, and from then on at once (Edgework loads
+     in more than a hundred steps), until a picture comes after all */
+  let held = false, eager = !!up, alone = false, tick = 0, timer = 0, job = 1e9; const jobs = new Map();
   function clock() {
     const raf = W.requestAnimationFrame, caf = W.cancelAnimationFrame; if (raf.vrpass) return;
     const run = (n, t) => { if (n !== tick) return; tick++; clearTimeout(timer); if (held) return; const list = [...jobs.values()]; jobs.clear(); for (const f of list) try { f(t); } catch (e) { setTimeout(() => { throw e; }); } };
-    clock.arm = () => { const n = tick; raf.call(W, (t) => run(n, t)); clearTimeout(timer); if (eager) timer = setTimeout(() => run(n, now()), 100); };
+    clock.arm = () => { const n = tick; raf.call(W, (t) => { alone = false; run(n, t); }); clearTimeout(timer); if (eager) timer = setTimeout(() => { alone = true; run(n, now()); }, alone ? 8 : 100); };
     W.requestAnimationFrame = function (f) { const id = ++job; jobs.set(id, f); if (jobs.size === 1 && !held) clock.arm(); return id; }; W.requestAnimationFrame.vrpass = true;
     W.cancelAnimationFrame = function (id) { if (!jobs.delete(id)) caf.call(W, id); };
   }
   if (up) clock();
-  function still(on) {
-    clock(); if (held === on) return; held = on; tick++; clearTimeout(timer);
+  function still(on, sure) {
+    clock(); if (held === on && !sure) return; held = on; tick++; clearTimeout(timer);
     if (on) {
-      for (const c of tones) if (c.state === 'closed') tones.delete(c); else if (c.state === 'running') { hushed.push(() => c.resume().catch(() => {})); c.suspend().catch(() => {}); }
+      for (const c of tones) if (c.state === 'closed') tones.delete(c); else { const m = mute.get(c); hushed.push(() => { if (m.want && c.state !== 'closed') m.on.call(c).catch(() => {}); }); m.off.call(c).catch(() => {}); }
       for (const e of new Set([...document.querySelectorAll('video,audio'), ...[...films].map((r) => r.deref()), ...(the(hooks.media) || [])])) if (e && !e.paused) { hushed.push(() => play.call(e).catch(() => {})); e.pause(); }
     } else { for (const f of hushed.splice(0)) f(); if (jobs.size) clock.arm(); }
   }
@@ -78,11 +83,12 @@
   const hands = (L) => Object.assign(new Event('inputsourceschange'), { session: L.s, added: [...L.s.inputSources], removed: [] });
   function announce(L) { L.tell = false; const e = hands(L); for (const h of [...L.heard]) if (h.type === 'inputsourceschange') call(L.s, h, e); }
   function release() {
-    const L = cur; if (!L) return; const { s, B } = L; P.passing = true; own(s, 'end', () => Promise.resolve());
+    const L = cur; if (!L) return; const { s, B } = L; clock(); held = P.passing = true;      // (from here on nothing of this page runs or sounds any more)
+    own(s, 'end', () => Promise.resolve());
     try { const e = Object.assign(new Event('end'), { session: s, passing: true }); for (const h of [...L.heard]) if (h.type === 'end') call(s, h, e); } finally { P.passing = false; }
     for (const id of L.asked) B.cancelAnimationFrame.call(s, id); for (const h of L.heard) B.removeEventListener.call(s, h.type, h.fn, h.o); B.removeEventListener.call(s, 'end', L.over); for (const k of OWN) delete s[k];
     if (L.rated && L.rate && s.frameRate !== L.rate) try { const p = B.updateTargetFrameRate.call(s, L.rate); if (p && p.catch) p.catch(() => {}); } catch (e) { /* the headset's own rate */ }
-    cur = null; rest(); letGo(); still(true);
+    cur = null; rest(); letGo(); still(true, true);
   }
   // three.js forgets the picture it drew into without giving its memory back: some hundred megabytes for every visit
   let canvas = null; function letGo() { const R = tapped, t = canvas; canvas = null; if (!R || !t || !t.isXRRenderTarget) return; try { const q = R.properties.get(t); if (!q.__hasExternalTextures) return; R.properties.get(t.texture).__webglTexture = undefined; t.dispose(); } catch (e) { console.warn('VRPASS', e); } }
@@ -161,10 +167,11 @@
   }
   // waiting for the page in the frame: 'ready', or why not
   async function wait(F) {
-    const t0 = now(); let n = 0, sign = t0, status = 0; for (;;) {
-      if (!H) return 'ended'; if (F.ready) return 'ready'; if (F.bad) return 'bad'; const t = now(); let ms = 60; try { const w = F.el.contentWindow, q = w.performance.getEntriesByType('resource').length; if (q !== n) { n = q; sign = t; } status = (w.performance.getEntriesByType('navigation')[0] || {}).responseStatus || status; } catch (e) { /* not a page of ours */ }
+    const t0 = now(); let n = 0, sign = t0, status = 0, at = null; for (;;) {
+      if (!H) return 'ended'; if (F.ready) return 'ready'; if (F.bad) return 'bad'; const t = now(); let ms = 60; try { const w = F.el.contentWindow, q = w.performance.getEntriesByType('resource').length; if (q !== n || F.at !== at) { n = q; at = F.at; sign = t; } status = (w.performance.getEntriesByType('navigation')[0] || {}).responseStatus || status; } catch (e) { /* not a page of ours */ }
       let new1 = false; try { new1 = !!F.el.contentDocument.querySelector('plaintext'); } catch (e) { new1 = !!family && t - F.loaded < 3000; }      // the first visit after an update: that page is about to open itself once more
-      if (F.loaded && !F.kit && !new1 && t - Math.max(t0, F.loaded) > 300) return status && status < 400 ? 'stranger' : 'bad'; if (F.trouble && F.loaded && t - sign > 6000) return 'bad'; if (t - t0 > LIMIT) return 'late';
+      if (F.loaded && !F.kit && !new1 && t - Math.max(t0, F.loaded) > 300) return status && status < 400 ? 'stranger' : 'bad'; if (F.trouble && F.loaded && t - sign > 6000) return 'bad'; if (t - t0 > LIMIT && (t - sign > 5000 || t - t0 > 60000)) return 'late';      // a slow headset gets its time as long as the ring still moves on
+     
       const k = F.at != null ? 0.35 + 0.6 * F.at : (F.loaded ? 0.5 : 0) + 0.45 * (1 - Math.exp(-(t - t0) / 6000)); try { H.has.far(Math.max(0.04, k)); } catch (e) { /* it draws no ring */ } await Promise.race([sleep(ms), new Promise((r) => { H && (H.wake = r); })]);
     }
   }
@@ -175,11 +182,11 @@
       // all our pages carry this file: one that stands there without it has lost it on the way (a weak line), so the page is fetched once more before VR is given up
       if (!home) for (let n = 0; n < 2; n++) { F = h.next = mount(u, to); why = await wait(F); next = F.kit; if (why !== 'stranger' || n || !H) break; say('once more', u.href); drop(F); }
       rec.loaded = Math.round(now() - t0); say(why, u.href); if (!H) return true;
-      if (why === 'ready') try { await next.probe(h.s); } catch (e) { why = 'refused'; say(String(e)); } if (!H) return true;
-      if (why !== 'ready') { h.next = null; if (F) drop(F); if (why === 'refused') remember(); if (why === 'stranger') { was.calm(); return false; } was.sorry(to.jp); return true; }
+      let slip = null; if (why === 'ready') try { await next.probe(h.s); } catch (e) { why = 'refused'; slip = e; say(String(e)); } if (!H) return true;
+      if (why !== 'ready') { h.next = null; if (F) drop(F); if (why === 'refused') no(slip); if (why === 'stranger') { was.calm(); return false; } was.sorry(to.jp); return true; }
       await was.toBlack(); if (!H) return true; const t1 = now(); was.release(); const old = h.frame;
       try { h.has = next; if (F) F.el.style.opacity = 1; await next.take(h.s); } catch (e) {      // the browser, or the game, said no after all: everybody back to where they were
-        say('refused', String(e)); console.warn('VRPASS', e); remember(); if (!H) return true; try { next.release(); } catch (x) { /* it never had it */ } h.has = was; h.next = null; if (F) drop(F); await was.take(h.s); was.sorry(to.jp); return true;
+        say('refused', String(e)); console.warn('VRPASS', e); no(e); if (!H) return true; try { next.release(); } catch (x) { /* it never had it */ } h.has = was; h.next = null; if (F) drop(F); await was.take(h.s); was.sorry(to.jp); return true;
       }
       rec.gap = Math.round(now() - t1); rec.all = Math.round(now() - t0); if (!H) return true; h.next = null; h.frame = F; if (F) { F.el.style.pointerEvents = ''; try { F.el.focus(); } catch (e) { /* no matter */ } } if (old) drop(old);
       if (back) h.trail.pop(); else h.trail.push({ url: to.url, page: F ? F.page : to.url, name: to.name, jp: to.jp, picture: to.picture }); if (home) h.trail.length = 1; else h.trail[h.trail.length - 1].page = F.page; say('there', u.href); return true;

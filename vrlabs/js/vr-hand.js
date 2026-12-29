@@ -48,6 +48,9 @@
     rest: [0, .17, .22, .27, .32]
   };
 
+  /* the ways a thumb can lie round a thing (its five angles), and the place kept for where each of them has it. One list for all hands of the same build */
+  const LIBS = new Map(), libOf = (S) => { const key = JSON.stringify([S.thumb, S.bend, S.tip, S.rigid, S.band]); let l = LIBS.get(key); if (l) return l; l = []; for (const a of [-5, 15, 35, 55, 75]) for (const b of [-86, -72, -56, -40, -24, -8]) for (const w of [20, 60, 90, 118]) for (const d of [0, 25, 50]) for (const f of [0, 30, 62]) l.push([a, b, w, d, f]); l.at = new Float32Array(l.length * 24); l.n = 0; LIBS.set(key, l); return l; };
+
   function make(T, spec) {
     const S = Object.assign({}, SOFT, spec || {}); S.thumb = Object.assign({}, SOFT.thumb, spec && spec.thumb); S.palm = Object.assign({}, SOFT.palm, spec && spec.palm);
     const K = S.rigid ? 0 : S.melt, NF = S.fingers.length, SEG = S.seg, parts = [], UV = [], PART = [], ALONG = [], SIDE = [], BAND = [], IX = [], COS = [], SIN = []; let P = [], N = [], AO = []; for (let m = 0; m <= SEG; m++) { COS.push(Math.cos(m / SEG * Math.PI * 2)); SIN.push(Math.sin(m / SEG * Math.PI * 2)); }
@@ -97,6 +100,7 @@
       else { for (const k of [F.j1 - F.w1 / 2, F.j1 + F.w1 / 2, F.j2 - F.w2 / 2, F.j2 + F.w2 / 2]) go(Math.min(s, k)); go(s); }
       out[0] = B[0] + x * f[0] - y * u[0]; out[1] = B[1] + x * f[1] - y * u[1]; out[2] = B[2] + x * f[2] - y * u[2]; return t0; }
     const C = [0, 0, 0], UP = [0, 1, 0];
+    const FV = new Float64Array([0, 0, 1, 0, 0, 0, 0]);      // what `feel` finds at a point (how far inside the palm's shape, and its way out), and that point. A typed array: shared plain numbers would be thrown away by the thousand
     function write(F, B, fr, a1, a2, a3, shut) {      // one walk along the finger; nothing is allocated here
       const g0 = F.part ? UP : fr.u;
       const f = fr.f, u = fr.u, l = fr.l, fx = f[0], fy = f[1], fz = f[2], ux = u[0], uy = u[1], uz = u[2], lx = l[0], ly = l[1], lz = l[2]; let v = F.v0 * 3, q = F.v0, x = 0, y = 0, sAt = 0, tAt = a1, bone = -1, jx = 0, jy = 0, j = 0;
@@ -111,7 +115,7 @@
           const co = -COS[m], si = SIN[m]; let up = R.r * co * (co > 0 ? .95 + big : .98); if (up < low) up = low; const ac = R.r * si;
           let px = cx + up * nx + ac * lx, py = cy + up * ny + ac * ly, pz = cz + up * nz + ac * lz, fold = 1;
           let a, b, d; if (R.pole) { a = -R.pole * tx; b = -R.pole * ty; d = -R.pole * tz; } else { const g = R.slope / Math.max(.25, 1 + k * R.r * co); a = co * nx + si * lx - g * tx; b = co * ny + si * ly - g * ty; d = co * nz + si * lz - g * tz; const h = 1 / Math.sqrt(a * a + b * b + d * d || 1); a *= h; b *= h; d *= h; }
-          if (melts) { feel(px, py, pz); let h = 1 - Math.abs(FD) / K; if (h > 0) { const o = h * h * (F.part ? 1 : 1 - clamp(a * FX + b * FY + d * FZ, 0, 1)); px += a * o * K * .25; py += b * o * K * .25; pz += d * o * K * .25; fold = 1 - .2 * o; } h = clamp(.5 + .5 * FD / K, 0, 1); if (h < 1) { a = FX + (a - FX) * h; b = FY + (b - FY) * h; d = FZ + (d - FZ) * h; h = 1 / Math.sqrt(a * a + b * b + d * d || 1); a *= h; b *= h; d *= h; } }
+          if (melts) { FV[4] = px; FV[5] = py; FV[6] = pz; feel(); const FD = FV[0], FX = FV[1], FY = FV[2], FZ = FV[3]; let h = 1 - Math.abs(FD) / K; if (h > 0) { const o = h * h * (F.part ? 1 : 1 - clamp(a * FX + b * FY + d * FZ, 0, 1)); px += a * o * K * .25; py += b * o * K * .25; pz += d * o * K * .25; fold = 1 - .2 * o; } h = clamp(.5 + .5 * FD / K, 0, 1); if (h < 1) { a = FX + (a - FX) * h; b = FY + (b - FY) * h; d = FZ + (d - FZ) * h; h = 1 / Math.sqrt(a * a + b * b + d * d || 1); a *= h; b *= h; d *= h; } }
           P[v] = px * MM; P[v + 1] = py * MM; P[v + 2] = pz * MM; N[v] = a; N[v + 1] = b; N[v + 2] = d;
           const inn = co < 0 ? -co : 0; AO[q] = fold * (1 - root * (1 - ease(-.35, .55, a * g0[0] + b * g0[1] + d * g0[2]))) * (1 - inn * dent) * (1 - .42 * shut * inn * far) * (1 - .12 * Math.abs(si) * shut);
         } }
@@ -129,12 +133,12 @@
       if (M.hollow) { const h = -egg(x, y, z, [1, -M.top - 11, -5], [18, 11 + M.hollow, 22]), k = 11, q = clamp(.5 - .5 * (h - d) / k, 0, 1); d = mix(h, d, q) + k * q * (1 - q); }
       return d; }
     /* the palm as the fingers feel it: a small box of distances and directions, read between its points */
-    let FD = 0, FX = 0, FY = 1, FZ = 0, feel = () => { FD = 1e3; };
+    let feel = () => { FV[0] = 1e3; };
     if (K) { const st = 4, X0 = -M.w - 14, Y0 = -36, Z0 = -M.front - 22, gx = Math.ceil((-X0 * 2) / st) + 1, gy = 17, gz = Math.ceil((M.end * .8 - Z0) / st) + 1, d = new Float32Array(gx * gy * gz), g = new Float32Array(gx * gy * gz * 3);
       for (let k = 0, n = 0; k < gz; k++) for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++, n++) d[n] = sd(X0 + i * st, Y0 + j * st, Z0 + k * st);
       for (let k = 0, n = 0; k < gz; k++) for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++, n++) { const a = d[n + (i + 1 < gx ? 1 : 0)] - d[n - (i ? 1 : 0)], b = d[n + (j + 1 < gy ? gx : 0)] - d[n - (j ? gx : 0)], c = d[n + (k + 1 < gz ? gx * gy : 0)] - d[n - (k ? gx * gy : 0)], h = 1 / (hyp(a, b, c) || 1); g[n * 3] = a * h; g[n * 3 + 1] = b * h; g[n * 3 + 2] = c * h; }
-      feel = (x, y, z) => { x = clamp((x - X0) / st, 0, gx - 1.001); y = clamp((y - Y0) / st, 0, gy - 1.001); z = clamp((z - Z0) / st, 0, gz - 1.001); const i = x | 0, j = y | 0, k = z | 0; x -= i; y -= j; z -= k; let n = i + (j + k * gy) * gx; FD = FX = FY = FZ = 0;
-        for (let q = 0; q < 8; q++) { const m = n + (q & 1) + (q & 2 ? gx : 0) + (q & 4 ? gx * gy : 0), w = (q & 1 ? x : 1 - x) * (q & 2 ? y : 1 - y) * (q & 4 ? z : 1 - z); FD += d[m] * w; FX += g[m * 3] * w; FY += g[m * 3 + 1] * w; FZ += g[m * 3 + 2] * w; } }; }
+      feel = () => { let x = clamp((FV[4] - X0) / st, 0, gx - 1.001), y = clamp((FV[5] - Y0) / st, 0, gy - 1.001), z = clamp((FV[6] - Z0) / st, 0, gz - 1.001), FD = 0, FX = 0, FY = 0, FZ = 0; const i = x | 0, j = y | 0, k = z | 0; x -= i; y -= j; z -= k; const n = i + (j + k * gy) * gx;
+        for (let q = 0; q < 8; q++) { const m = n + (q & 1) + (q & 2 ? gx : 0) + (q & 4 ? gx * gy : 0), w = (q & 1 ? x : 1 - x) * (q & 2 ? y : 1 - y) * (q & 4 ? z : 1 - z); FD += d[m] * w; FX += g[m * 3] * w; FY += g[m * 3 + 1] * w; FZ += g[m * 3 + 2] * w; } FV[0] = FD; FV[1] = FX; FV[2] = FY; FV[3] = FZ; }; }
     const PV0 = P.length / 3, palmOcc = [];
     (function () {
       const nx = 24, ny = 5, nz = 14, md = [M.w - 14, 1.5, (M.front + M.end) / 2 - 13], mz = (M.end - M.front) / 2, key = new Map(), edge = u => u * u * u * u * u;
@@ -213,14 +217,32 @@
          'side'           between the thumb and the side of the shut index finger: the rim of a plate or a hat, a key
          'edge'           the edge of something flat held upright: under the knuckle of the index finger (that is hook: 1) */
     const spots = {}; H.place = (kind, R, out) => { let q = spots[kind];
-      if (kind === 'palm') { const r = (R || .02) / MM; q = [0, -(M.top * .9 + r), -(M.front - 5) + .466 * r]; }
+      if (kind === 'palm') { const r = (R || .02) / MM; q = [0, -(M.top * .9 + r), -(M.front - 5) + .466 * r - clamp((r - 26.5) * 1.3, 0, 27)]; }      // (a bottle lies further out, in the fingers: only there the thumb gets round its other side)
       else if (kind === 'edge') q = [one.at[0] + one.r0 * .6, one.at[1] - one.r0 - 1, one.at[2] - 2];
       else if (!q) { const keep = H.curl.slice(1), th = Object.assign({}, H.th), f = H.fanNow, hk = H.hook; H.hook = 0; H.pose(kind === 'pinch' ? [PINCH, .5, .55, .6] : [.92, .95, .95, .95], kind === 'pinch' ? { pinch: 1 } : { side: 1 }, 1); const a = pads[0], b = kind === 'pinch' ? pads[1] : null; q = spots[kind] = b ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2] : a.slice(); H.hook = hk; H.again(); H.pose(keep, th, f); }
       return out ? out.set(q[0] * MM, q[1] * MM, q[2] * MM) : q.map(v => v * MM); };
     /* every finger shuts until it touches the thing: something round with its middle at x, y, z (metres), or with rod a handle that runs across the palm. The thumb goes to its other side */
-    const grasp = { key: '', c: [0, 0, 0, 0, 0] }; H.wrap = (R, at, rod) => { const r = R / MM, x = (at ? at.x : 0) / MM, q = at ? [x, at.y / MM, at.z / MM] : H.place('palm', R).map(v => v / MM), key = [r, ...q, rod ? 1 : 0].map(v => v.toFixed(1)).join(); if (grasp.key === key) return grasp.c; grasp.key = key;
-      for (let i = 1; i <= NF; i++) { const F = parts[i], fr = frames[i], need = r + F.tipR * .95; let c = 0; for (; c < 1; c += .02) { const a = [ang(c, 0), ang(c, 1), ang(c, 2)]; let near = 1e9; for (let u = .35; u <= 1.001; u += .13) { probe(F, fr, a, Math.min(F.L - F.tipR, F.L * u), pt, 0); near = Math.min(near, rod ? hyp(pt[1] - q[1], pt[2] - q[2]) : hyp(pt[0] - q[0], pt[1] - q[1], pt[2] - q[2])); } if (near < need) break; } grasp.c[i - 1] = Math.min(1, c); }
-      const d = r < 15 ? norm([-.35, -.55, -.75]) : norm([-.80, -.52, -.10]), w = rod ? -10 : 0; THP.hold = reach([q[0] + d[0] * r + w - (r < 15 ? 8 : 0), q[1] + d[1] * r, q[2] + d[2] * r], [-d[0], -d[1], -d[2]], [18, -46, 60, 22, 26], LIM); was[0] = null; return grasp.c; };
+    const grasps = new Map(); H.wrap = (R, at, rod) => { const r = R / MM, x = (at ? at.x : 0) / MM, q = at ? [x, at.y / MM, at.z / MM] : H.place('palm', R).map(v => v / MM), key = [r, ...q, rod ? 1 : 0].map(v => v.toFixed(1)).join(); let G = grasps.get(key); if (!G) { G = { c: [0, 0, 0, 0, 0], hold: null }; if (grasps.size > 40) grasps.clear(); grasps.set(key, G);
+      for (let i = 1; i <= NF; i++) { const F = parts[i], fr = frames[i], need = r + F.tipR * .95; let c = 0; for (; c < 1; c += .02) { const a = [ang(c, 0), ang(c, 1), ang(c, 2)]; let near = 1e9; for (let u = .35; u <= 1.001; u += .13) { probe(F, fr, a, Math.min(F.L - F.tipR, F.L * u), pt, 0); near = Math.min(near, rod ? hyp(pt[1] - q[1], pt[2] - q[2]) : hyp(pt[0] - q[0], pt[1] - q[1], pt[2] - q[2])); } if (near < need) break; } G.c[i - 1] = Math.min(1, c); }
+      const big = rod ? Math.max(0, r - 68.5) : 0; G.hold = thumbTo(big ? [q[0], q[1] + big, q[2] - .466 * big] : q, r - big, rod, G.c); }      // (round a pole thicker than the hand can span the thumb lies as it does on the thickest it can)
+      if (THP.hold !== G.hold) { THP.hold = G.hold; was[0] = null; } return G.c; };
+    /* the thumb shuts from the other side: its pad on the thing or on the finger that is in its way, as far round as it reaches, and no part of it inside either. First the best of
+       many ways it can lie (worked out once), then a few steps downhill from there */
+    const way = { f: 0, u: 0, l: 0 }, SPOT = [.5, .75, 1, 1.25, 1.5, 1.75, 2], spine = new Float32Array(24), solid = [], lib = libOf(S);
+    function lay(g, o, n) {      // seven places along the middle of the thumb, then which way its pad looks
+      thumbFrame(g, way); const F = TH, a2 = g[3] * D, a3 = g[4] * D; let t = 0; for (let k = 0; k < 7; k++) { const u = SPOT[k], s = u <= 1 ? F.j1 * u : u <= 1.5 ? mix(F.j1, F.j2, (u - 1) * 2) : mix(F.j2, F.L - F.tipR, (u - 1.5) * 2); t = centre(F, F.at, way.f, way.u, 0, a2, a3, s, C); o[n + k * 3] = C[0]; o[n + k * 3 + 1] = C[1]; o[n + k * 3 + 2] = C[2]; }
+      const c = Math.cos(t), s = Math.sin(t); for (let i = 0; i < 3; i++) o[n + 21 + i] = -(s * way.f[i] + c * way.u[i]); }
+    function price(o, n, g, q, r, rod) {
+      let e = 0, gap = 1e9, look = 0; for (let k = 0; k < 7; k++) { const x = o[n + k * 3], y = o[n + k * 3 + 1], z = o[n + k * 3 + 2], w = k < 2 ? mix(TH.r0, TH.r1, SPOT[k]) : k < 4 ? TH.r1 : TH.tipR; let dx = rod ? 0 : x - q[0], dy = y - q[1], dz = z - q[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-3, h = d - r - w * .94; if (h < 0) e += h * h * 2;
+        if (k === 6) { gap = Math.abs(h); look = -(o[n + 21] * dx + o[n + 22] * dy + o[n + 23] * dz) / d; }
+        for (const b of solid) { dx = x - b[0]; dy = y - b[1]; dz = z - b[2]; const t = clamp((dx * b[3] + dy * b[4] + dz * b[5]) / b[6], 0, 1); dx -= t * b[3]; dy -= t * b[4]; dz -= t * b[5]; d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-3; h = d - b[7] - w * .94; if (h < 0) e += h * h * 2; if (k === 6 && Math.abs(h) < gap) { gap = Math.abs(h); look = -(o[n + 21] * dx + o[n + 22] * dy + o[n + 23] * dz) / d; } } }
+      const u = Math.atan2(q[1] - o[n + 19], o[n + 20] - q[2]) / D, m = [18, -46, 60, 22, 26]; for (let i = 0; i < 5; i++) e += (g[i] - m[i]) * (g[i] - m[i]) * .004; return e + gap * gap + (1 - look) * 16 + Math.max(0, 150 - (u < -140 ? u + 360 : u)) * .3; }
+    const learn = (n) => { for (n = Math.min(lib.length, lib.n + n); lib.n < n; lib.n++) lay(lib[lib.n], lib.at, lib.n * 24); return lib.n < lib.length; }, more = () => { if (learn(150)) setTimeout(more, 0); }; if (lib.n < lib.length) setTimeout(more, 0);
+    function thumbTo(q, r, rod, c) {
+      learn(1e9);
+      solid.length = 0; for (let i = 1; i <= 2; i++) { const F = parts[i], fr = frames[i], a = [ang(c[i - 1], 0), ang(c[i - 1], 1), ang(c[i - 1], 2)], P3 = [0, F.j1, F.j2, F.L - F.tipR].map(s => probe(F, fr, a, s, [0, 0, 0], 0)); for (let k = 0; k < 3; k++) { const A = P3[k], B = P3[k + 1], v = [B[0] - A[0], B[1] - A[1], B[2] - A[2]]; solid.push([A[0], A[1], A[2], v[0], v[1], v[2], dot(v, v) || 1, k ? F.tipR : F.r1]); } }
+      const top = [[1e9, 0], [1e9, 0]]; for (let i = 0; i < lib.length; i++) { const e = price(lib.at, i * 24, lib[i], q, r, rod); if (e < top[1][0]) { top[1] = [e, i]; if (e < top[0][0]) top.reverse(); } }
+      let out = null, low = 1e9; for (const [e0, i0] of top) { const g = lib[i0].slice(), step = [8, 7, 12, 10, 12]; let best = e0; for (let n = 0; n < 40; n++) { let moved = false; for (let i = 0; i < 5; i++) for (const d of [step[i], -step[i]]) { const o = g[i], v = clamp(o + d, i === 1 ? -88 : LIM[i][0], LIM[i][1]); if (v === o) continue; g[i] = v; lay(g, spine, 0); const e = price(spine, 0, g, q, r, rod); if (e < best - 1e-3) { best = e; moved = true; } else g[i] = o; } if (!moved) for (let i = 0; i < 5; i++) step[i] *= .5; if (step[0] < .3) break; } if (best < low) { low = best; out = g; } } H.thumbCost = low; return out; }
     H.tip = (i, out) => { const t = tips[i]; return out ? out.set(t[0] * MM, t[1] * MM, t[2] * MM) : t; };
 
     /* ---- every frame: what the fingers of the player do, softly ----

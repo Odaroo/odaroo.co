@@ -19,7 +19,7 @@
   ];
 
   // ═══ the slab ═════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  const W = 0.72, ROW = 0.084, HEAD = 0.115, PX = 1024, MAX = 8, HMAX = HEAD + ROW * MAX + 0.03, grp = new T.Group(); let slab, bar, text, rows = [], page = 'main', at = 0, k = 0, open = false, press = 0;
+  const W = 0.72, ROW = 0.084, HEAD = 0.115, PX = 1024, MAX = 8, HMAX = HEAD + ROW * MAX + 0.03, grp = new T.Group(); let slab, bar, text, rows = [], page = 'main', at = 0, k = 0, open = false, press = 0, hops = 0, late = 0;
   const round = (w, h, r) => { const s = new T.Shape(), x = -w / 2, y = -h / 2; s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.absarc(x + w - r, y + r, r, -Math.PI / 2, 0); s.lineTo(x + w, y + h - r); s.absarc(x + w - r, y + h - r, r, 0, Math.PI / 2); s.lineTo(x + r, y + h); s.absarc(x + r, y + h - r, r, Math.PI / 2, Math.PI); s.lineTo(x, y + r); s.absarc(x + r, y + r, r, Math.PI, Math.PI * 1.5); return s; };
   const top = (m, n) => { m.depthTest = false; m.depthWrite = false; m.transparent = true; m.toneMapped = false; return n ? m : m; };
   function build() {
@@ -48,18 +48,23 @@
   // ═══ opening and closing ══════════════════════════════════════════════════════════════════════════════════════════════════
   const _p = V(), _d = V(), _o = V(), _q = new T.Quaternion(), _inv = new T.Quaternion(), _dl = V(), _t = V(), M = (LAB.menu = { get isOpen() { return open; }, prefs,
     open() {
-      if (open || !LAB.cur || LAB.debug.busy) return; build(); open = true; page = 'main'; at = 0; draw(); const cam = LAB.cur.camera || LAB.camera; cam.getWorldPosition(_p); cam.getWorldDirection(_d); _d.y = 0; if (_d.lengthSq() < 0.01) _d.set(0, 0, -1); _d.normalize();
-      const sc = LAB.cur.scene; sc.add(grp); const s = LAB.cur.worldScale || 1; grp.position.copy(_p).addScaledVector(_d, 1.02 * s); grp.position.y -= 0.13 * s; grp.scale.setScalar(s); grp.lookAt(_p.x, _p.y - 0.02, _p.z); k = 0; for (const h of LAB.hands) { h.menuAt = -1; h.locked = null; }
+      if (open || !LAB.cur || LAB.debug.busy) return; build(); open = true; page = 'main'; at = 0; draw(); LAB.cur.scene.add(grp); stand(); k = 0; for (const h of LAB.hands) { h.menuAt = -1; h.locked = null; }
       LAB.sfx('press'); if (LAB.cur.pause) { try { LAB.cur.pause(true); } catch (e) { LAB.lastError = String(e && e.stack || e); } }
     },
     close(now) { if (!open) { if (now && grp.parent) grp.parent.remove(grp); return; } open = false; if (now) { k = 0; if (grp.parent) grp.parent.remove(grp); } for (const h of LAB.hands) { h.beam.visible = h.dot.visible = false; } if (LAB.cur && LAB.cur.pause) { try { LAB.cur.pause(false); } catch (e) { LAB.lastError = String(e && e.stack || e); } } },
     toggle() { open ? M.close() : M.open(); if (!open) LAB.sfx('back'); } });
+  function stand() {      // before the eyes, wherever they are now
+    const cam = LAB.cur.camera || LAB.camera, s = LAB.cur.worldScale || 1; cam.getWorldPosition(_p); cam.getWorldDirection(_d); _d.y = 0; if (_d.lengthSq() < 0.01) _d.set(0, 0, -1); _d.normalize();
+    grp.position.copy(_p).addScaledVector(_d, 1.02 * s); grp.position.y -= 0.13 * s; grp.scale.setScalar(s); grp.lookAt(_p.x, _p.y - 0.02, _p.z);
+  }
   function focus(i, h) { if (i === at) return; at = i; LAB.sfx('tick'); if (h) LAB.haptic(h, 0.18, 12); }
   function act(h, d) { const r = rows[at]; if (!r) return; LAB.sfx('press'); if (h) LAB.haptic(h, 0.6, 30); press = 1; r.act(d); if (open) draw(); }
   // called by the loop every frame, in a headset
   M.frame = function (dt) {
     if (!LAB.presenting()) { if (open || grp.parent) M.close(true); return; }
     for (const h of LAB.hands) if (LAB.pressed(h, 5)) { M.toggle(); break; }
+    /* pressed in the dark of a jump: when the light comes back the player stands somewhere else, and the slab with them. The camera knows the new place one picture after the jump was counted */
+    if (LAB.hops !== hops) { hops = LAB.hops; late = 2; } if (late && !--late && open) stand();
     if (!grp.parent) return; k = LAB.damp(k, open ? 1 : 0, open ? 16 : 22, dt); if (!open && k < 0.02) { grp.parent.remove(grp); return; } slab.scale.setScalar(0.9 + 0.1 * k); slab.traverse((o) => { if (o.material) o.material.opacity = k; });
     press = Math.max(0, press - dt * 6); bar.position.y = LAB.damp(bar.position.y, yOf(at), 26, dt); bar.scale.setScalar(1 - press * 0.03); if (!open) return; grp.updateWorldMatrix(true, false); grp.getWorldQuaternion(_q); const inv = _inv.copy(_q).invert(), sc = grp.scale.x;
     for (const h of LAB.hands) {

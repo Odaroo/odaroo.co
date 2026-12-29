@@ -12,8 +12,9 @@
 
   // whoever sits is lifted to where the shelf hangs, behind closed eyes (the arcade's rule, ../../vrlabs/js/hub.js)
   function height(dt) { const y = LAB.camera.position.y, now = LAB.foot.n < 4; if (Math.abs(y - lowY) > 0.06 || LAB.camera.matrixWorld.elements[9] > 0.6) { lowY = y; lowT = 0; } else lowT += dt; if (y > 0.3) { const up = y >= (LAB.prefs.seat ? 1.5 : 1.34) + (lift > 0 ? 0.1 : 0), want = up ? 0 : Math.max(0, 1.55 - y); if (now || up || (Math.abs(want - lift) > 0.12 && lowT > 4)) { if (!now && Math.abs(want - lift) > 0.02) LAB.blink(); lift = want; } } LAB.rig.position.y = lift; }
-  // the record is all the ground there is: its edge is as far as you go, and the handheld is not walked through
-  function keepIn() { const c = LAB.camera, r = LAB.rig; c.getWorldPosition(_p); let x = _p.x, z = _p.z; const d = Math.hypot(x, z), far = 1.15; if (d > far) { x *= far / d; z *= far / d; } if (x > -0.34 && x < 0.34 && z < -0.42) z = -0.42; r.position.x += x - _p.x; r.position.z += z - _p.z; }
+  /* the record is all the ground there is (../../vrlabs/js/arcade-walk.js, only in a headset): ahead as far as an arm from the shelf, behind you nearly to its rim, never over it; and the handheld is not walked through */
+  let walk = null; const RIM = Array.from({ length: 48 }, (_, i) => { const a = i * Math.PI / 24, k = LAB.clamp((Math.min(a, 2 * Math.PI - a) - 1.3) / 0.6, 0, 1), r = 1.38 + 0.67 * k * k * (3 - 2 * k); return [Math.sin(a) * r, -Math.cos(a) * r]; });
+  function stroll(dt) { if (!walk && LAB.walker) walk = SP.walk = LAB.walker({ exp: HUB, scene: SP.scene, outline: RIM, blocks: [{ x: 0, z: -1.02, w: 0.24, d: 0.76 }], ink: '#ffe9a8', high: 1.05, look: { color: '#ffe08a', edge: '#0b0820' }, ok: () => !H.seated, step(foot, k, x, z) { D.play('tick', [x, 0.05, z], 0.5 + foot * 0.06, 0.25 * k); } }); if (walk) walk.frame(dt); }
 
   // ═══ on a flat screen ═════════════════════════════════════════════════════════════════════════════════════════════════════
   /* The eye stands back from the middle, so that tiles, shelf and handheld are in one picture, and goes round as you turn. Holding a
@@ -64,18 +65,18 @@
   SP.leave = function (it) { if (away) return; away = true; SP.left = it.slug; if (SP.stay) return; const vr = LAB.presenting() || LAB.headset; if (SP.passes(it)) return VRPASS.open((it.slug === 'lunatide' && /\/play\/space\//.test(location.pathname) ? '../../' : '../') + it.slug + '/?vr&from=space', { name: it.title, picture: SP.ART + 'cart-' + it.slug + '.png' }).then((ok) => { if (!ok) { away = false; SP.old = true; SP.leave(it); SP.old = false; } }); if (SP.host && SP.host.leave) return SP.host.leave(it.slug, vr); const g = SP.list.find((x) => x.slug === it.slug); location.href = g.href + (vr && it.game ? (g.href.includes('?') ? '&' : '?') + 'vr' : ''); };
   // VR goes on in the game's page (../vrlabs/js/vr-pass.js); a page of somebody else's never can
   SP.passes = (it) => !!it.game && !SP.old && !SP.bare && LAB.presenting() && LAB.canPass('../' + it.slug + '/');
-  const again = () => { if (away) { away = false; H.enter(SP.left); S.logo.ready(); warp = 0; } }; addEventListener('pageshow', (e) => { if (e.persisted) again(); });
+  const again = () => { if (away) { away = false; if (walk) walk.reset(); H.enter(SP.left); S.logo.ready(); warp = 0; } }; addEventListener('pageshow', (e) => { if (e.persisted) again(); });
 
   // ═══ the experience, as the headset's core wants it ═══════════════════════════════════════════════════════════════════════
   const HUB = (SP.hub = {
     id: 'hub', title: 'Odaroo & Co.', place: 'the stars', scene: SP.scene, ui: 'ui', pitch0: PITCH,
     async prepare() { await S.load(); await H.load(); await SP.eggs.load(); },
     enter() { LAB.rig.position.set(0, 0, 0); LAB.rig.rotation.set(0, 0, 0); H.enter(SP.first); begun = true; if (SP.host && SP.host.ready) { S.logo.shut(); dusk = setTimeout(() => { if (!shown) run(false); }, 1500); SP.host.ready(); } else SP.show(); },
-    exit() { H.exit(); }, pause() {}, sleep(on) { D.sleep(on); if (on) S.video.pause(); else if (S.video.src) { const p = S.video.play(); if (p) p.catch(() => {}); } },
-    detail(n) { S.still = n >= 1; S.motes.visible = n < 2; SP.eggs.less = n; }, enterVR() { floorAt = -1; H.sink(0); S.logo.sink(0.75); D.begin(); }, exitVR() { LAB.rig.position.set(0, 0, 0); LAB.rig.rotation.set(0, 0, 0); if (shown && !SP.stayHere && (SP.host || SP.front) && !(window.VRPASS && VRPASS.passing)) SP.close(); }, again,
+    exit() { H.exit(); if (walk) walk.end(); }, pause() {}, sleep(on) { D.sleep(on); if (on) S.video.pause(); else if (S.video.src) { const p = S.video.play(); if (p) p.catch(() => {}); } },
+    detail(n) { S.still = n >= 1; S.motes.visible = n < 2; SP.eggs.less = n; }, enterVR() { floorAt = -1; if (walk) walk.reset(); H.sink(0); S.logo.sink(0.75); D.begin(); }, exitVR() { if (walk) walk.end(); LAB.rig.position.set(0, 0, 0); LAB.rig.rotation.set(0, 0, 0); if (shown && !SP.stayHere && (SP.host || SP.front) && !(window.VRPASS && VRPASS.passing)) SP.close(); }, again,
     frame(dt, t) {
-      const vr = LAB.presenting(); if (vr) { if (floorAt !== LAB.foot.moved) { floorAt = LAB.foot.moved; LAB.rig.position.set(0, 0, 0); LAB.rig.rotation.set(0, 0, 0); LAB.rig.updateMatrixWorld(true); } LAB.locomote(LAB.rig, LAB.camera, dt); keepIn(); height(dt); } else { roll(dt); drift(dt); LAB.rig.position.set(0, 0, 0); LAB.rig.rotation.set(0, 0, 0); eyeOnScreen(dt); }
-      LAB.camera.updateWorldMatrix(true, false); LAB.camera.getWorldPosition(eye); D.frame(dt); H.frame(dt, t, eye); if (vr) SP.eggs.hands(dt); SP.eggs.frame(dt, t, eye); S.gaze = null; S.frame(dt, t, eye); warp = LAB.damp(warp, H.gone && H.seated ? 1 : 0, H.gone ? 1.4 : 4, dt); SP.U.warp.value = warp; keys();
+      const vr = LAB.presenting(); if (vr) { if (floorAt !== LAB.foot.moved) { floorAt = LAB.foot.moved; LAB.rig.position.set(0, 0, 0); LAB.rig.rotation.set(0, 0, 0); LAB.rig.updateMatrixWorld(true); } height(dt); } else { roll(dt); drift(dt); LAB.rig.position.set(0, 0, 0); LAB.rig.rotation.set(0, 0, 0); eyeOnScreen(dt); }
+      LAB.camera.updateWorldMatrix(true, false); LAB.camera.getWorldPosition(eye); D.frame(dt); H.frame(dt, t, eye); if (vr) SP.eggs.hands(dt); SP.eggs.frame(dt, t, eye); S.gaze = null; S.frame(dt, t, eye); warp = LAB.damp(warp, H.gone && H.seated ? 1 : 0, H.gone ? 1.4 : 4, dt); SP.U.warp.value = warp; keys(); if (vr) stroll(dt);
     },
     menu: () => [{ label: 'Back to odaroo.co', act() { SP.close(); } }], picks: () => (H.seated ? [] : H.show ? [{ obj: H.show.obj, r: 0.16, act() { H.toBay(H.show); } }] : H.carts.filter((c) => c.mode === 'rest').map((c) => ({ obj: c.obj, r: 0.17, act() { H.take(c); }, focus(on) { if (on) H.light(c); } }))), back() { if (!H.putBack()) SP.close(); },
   });

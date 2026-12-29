@@ -275,6 +275,8 @@
   LAB.hand = (name) => hands.find((h) => h.name === name && h.src) || null;
   LAB.main = () => LAB.hand(LAB.prefs && LAB.prefs.left ? 'left' : 'right') || LAB.hand('right') || LAB.hand('left');      // the hand that does things (Settings: Main hand)
 
+  /* the player stands somewhere else now, or was turned: what the hands did before that is no throw and no flick. LAB.hops counts it, for whoever reckons speeds of their own */
+  LAB.hops = 0; LAB.hop = () => { LAB.hops++; for (const h of hands) h.ring.n = h.arc.n = 0; };
   LAB.haptic = function (h, k, ms) {
     try { const a = h && h.src && h.src.gamepad && h.src.gamepad.hapticActuators && h.src.gamepad.hapticActuators[0]; if (a && a.pulse) a.pulse(clamp(k, 0, 1), ms || 30); } catch (e) { /* no rumble here */ }
   };
@@ -396,9 +398,9 @@
       for (const h of hands) {
         if (!h.src) { h.away += dt; if (h.held && h.away > 0.8 && items.includes(h.held)) { h.throwV.set(0, 0, 0); G.release(h); } continue; }      // switched off, or put away: after a moment it lets go
         h.beam.visible = h.dot.visible = false;
-        if (h.held) { if (h.grip01 < 0.35 && !(h.trig > (h.bare ? 0.45 : 0))) G.release(h); continue; }
+        if (h.held) { if (items.includes(h.held) && h.grip01 < 0.35 && !(h.trig > (h.bare ? 0.45 : 0))) G.release(h); continue; }
         // within reach: the nearest grabbable thing glows, the grip takes it
-        let near = null, nd = reach;
+        const by = LAB.loose ? LAB.loose.rival(h) : 9; let near = null, nd = Math.min(reach, by);      // a loose thing that lies nearer has the hand (arcade-things.js)
         for (const it of items) { if (!can(it)) continue; it.obj.getWorldPosition(_p); const d = _p.distanceTo(h.pp) - (it.r || 0.05); if (d < nd) { nd = d; near = it; } }
         const shut = LAB.pressed(h, 1) || (h.bare && LAB.pressed(h, 0)); if (shut) h.shut = clock;
         // opts.pass: a thing goes from hand to hand, and what flies past is caught also by a hand that closed a moment too early
@@ -406,7 +408,7 @@
         const early = near && G.opts.pass && near.mode === 'fly' && LAB.down(h, 1) && clock - (h.shut || -9) < 0.3;
         // further off: what the hand points at, inside a narrow cone (the flick)
         let far = null;
-        if (!near && !h.locked) {
+        if (!near && !h.locked && by > reach && !h.aims) {      // h.aims: it points at the floor just now, to say where one will stand (arcade-walk.js)
           LAB.rayOf(h, _o, _d); let best = cone;
           for (const it of items) {
             if (!can(it) || it.mode === 'pull' || it.noPull) continue; it.obj.getWorldPosition(_p);
@@ -499,42 +501,6 @@
     }
     return true;
   };
-
-  // ═══ walking: room-scale, plus the left stick to glide and the right stick to turn ═══
-  const _f = new T.Vector3(), _e = new T.Euler();
-  LAB.locomote = function (rigObj, cam, dt, bound) {
-    const lh = LAB.prefs && LAB.prefs.left, L = LAB.hand(lh ? 'right' : 'left'), R = LAB.hand(lh ? 'left' : 'right');      // the main hand turns, the other one walks
-    if (LAB.menu && LAB.menu.isOpen) return; const one = !L !== !R ? L || R : null;      // one controller only: its stick walks forward and back, and turns
-    if (L || one) {
-      const S = one || L, x = !one && Math.abs(S.axes[0]) > 0.15 ? S.axes[0] : 0, y = Math.abs(S.axes[1]) > (one ? 0.35 : 0.15) ? S.axes[1] : 0;
-      if (x || y) {
-        cam.getWorldQuaternion(_q); _e.setFromQuaternion(_q, 'YXZ');
-        const yaw = _e.y, sp = 2.2 * dt;
-        rigObj.position.x += (Math.cos(yaw) * x + Math.sin(yaw) * y) * sp;
-        rigObj.position.z += (-Math.sin(yaw) * x + Math.cos(yaw) * y) * sp;
-      }
-    }
-    if (R || one) {
-      const S = one || R, x = one && Math.abs(S.axes[1]) > Math.abs(S.axes[0]) ? 0 : S.axes[0];
-      const how = LAB.prefs ? LAB.prefs.turn : 0;
-      if (how === 2) { if (Math.abs(x) > 0.2) turnAbout(rigObj, cam, -Math.sign(x) * (Math.abs(x) - 0.2) * 1.9 * dt); }
-      else if (Math.abs(x) > 0.7) { if (!S.turned) { S.turned = true; turnAbout(rigObj, cam, -Math.sign(x) * (how === 1 ? Math.PI / 4 : Math.PI / 6)); } } else if (Math.abs(x) < 0.3) S.turned = false;
-    }
-    if (bound) {
-      cam.getWorldPosition(_f);
-      const d = Math.hypot(_f.x, _f.z);
-      if (d > bound) { const k = bound / d; rigObj.position.x += _f.x * k - _f.x; rigObj.position.z += _f.z * k - _f.z; }
-    }
-  };
-  // a snap turn about the head, not the rig's origin, so the world turns round you and not round a corner of the room
-  function turnAbout(rigObj, cam, a) {
-    cam.getWorldPosition(_f);
-    const dx = _f.x - rigObj.position.x, dz = _f.z - rigObj.position.z, c = Math.cos(a), s = Math.sin(a);
-    rigObj.rotation.y += a;
-    rigObj.position.x = _f.x - (dx * c + dz * s);
-    rigObj.position.z = _f.z - (-dx * s + dz * c);
-  }
-  LAB.turnAbout = turnAbout;
 
   // ═══ looking around on a flat screen: drag (finger or mouse), or the arrow keys ═══
   const look = (LAB.look = { yaw: 0, pitch: -0.12, on: true, drag: null, moved: 0 });
@@ -745,10 +711,12 @@
   // ═══ VR on and off ════════════════════════════════════════════════════
   LAB.xrOK = false;
   LAB.headset = headsetUA;
+  /* what only a headset needs is fetched only for one: the page names those files in LAB_VR. They come one after the other, once, as soon as there is a headset */
+  let kit = null; LAB.vrKit = () => kit || (kit = (window.LAB_VR || []).reduce((p, src) => p.then(() => new Promise((r) => { const s = document.createElement('script'); s.onload = s.onerror = r; s.src = src; document.head.appendChild(s); })), Promise.resolve()));
   let starting = false;
   LAB.enterVR = async function () {
     if (renderer.xr.isPresenting || starting || !navigator.xr) return;
-    starting = true; LAB.audioWake();
+    starting = true; LAB.audioWake(); LAB.vrKit();
     try {
       const s = await (window.XRG || navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] })); window.XRG = null; if (window.VRPASS) VRPASS.mine(s, LAB.pass);
       try { renderer.xr.setFramebufferScaleFactor(0.95); } catch (e) { /* the browser's own */ }
@@ -839,7 +807,7 @@
   LAB.pass = { renderer, loop: frame, font: LAB.font, again() { const c = LAB.cur; if (c && c.again) c.again(); }, take(s) { LAB.pass.again(); window.XRG = Promise.resolve(s); return LAB.enterVR(); } };
   LAB.say = function (t) { const el = $('note'); if (!el) return; el.textContent = t; el.classList.add('on'); clearTimeout(LAB.say._t); LAB.say._t = setTimeout(() => el.classList.remove('on'), 4200); };
   if (navigator.xr && navigator.xr.isSessionSupported) {
-    const ask = () => navigator.xr.isSessionSupported('immersive-vr').then((ok) => { const news = !LAB.xrKnown || ok !== LAB.xrOK; LAB.xrOK = ok; LAB.xrKnown = true; document.body.classList.toggle('xrok', ok); if (news && LAB.onXR) LAB.onXR(ok); }).catch(() => {});
+    const ask = () => navigator.xr.isSessionSupported('immersive-vr').then((ok) => { const news = !LAB.xrKnown || ok !== LAB.xrOK; LAB.xrOK = ok; LAB.xrKnown = true; document.body.classList.toggle('xrok', ok); if (ok) LAB.vrKit(); if (news && LAB.onXR) LAB.onXR(ok); }).catch(() => {});
     ask(); if (navigator.xr.addEventListener) navigator.xr.addEventListener('devicechange', ask); addEventListener('focus', () => { if (!LAB.xrOK) ask(); });      // a headset that is plugged in, or woken, after the page was opened
   }
   // in a headset's own browser, the first tap anywhere puts you in the arcade (the same rule as Lunatide), but for the keys that open something else
