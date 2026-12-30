@@ -16,11 +16,15 @@
      VRPASS.open(url, { name, jp, picture })   to another place. A promise: false = not possible, go there in the old way (end VR, open the page)
      VRPASS.to(url)                  true when that address can be reached so, as far as one can know beforehand
      VRPASS.back({ url, name, jp })  to where the player came from; whoever began here goes to the address given. The same promise
+     VRPASS.toFront(end)             the key "Back to odaroo.co", which every start screen of ours has (Odaroo, 2026-12-29). In VR it leads to the sky (play/space/), which is odaroo.co in VR, and VR stays on;
+                                       on the page, or where the browser cannot do that, VR ends in the page's own way (`end`, a function, may return a promise) and odaroo.co opens
+     VRPASS.homeward(url, old)       the ONE key back in a game's menu in VR: whoever came out of the VR arcade goes back to its machine (url), everybody else to odaroo.co. VRPASS.way has its words, VRPASS.arcade says which
+                                       of the two it is. old(arcade) ends VR in the page's own way, for browsers that cannot pass it on: with true it goes to the arcade itself, with false it only ends VR
      VRPASS.from                     the path of the place the player came from ('' = began here)
      VRPASS.way                      the words for the key that leads there: [English, Japanese]
      VRPASS.inner                    this page was opened in the frame: no opening, no door, load everything at once and then say
      VRPASS.ready(hooks)             everything is there, the session may come (the same hooks as above)
-     VRPASS.step(0…1)                how far the loading is, for the ring (may be left out)
+     VRPASS.step(0…1)                how far the loading is, for the bar (may be left out)
      VRPASS.loud(dB)                 how much louder (or softer) this place has to be in VR in its present state, so that all places are heard alike. It glides
                                        there; outside VR nothing is changed. Without a number: the factor that holds now
      VRPASS.loud(dB, gain)           the same for one part of the sound: a GainNode of the page that is used for nothing else and stands at 1. For places whose music is
@@ -141,7 +145,7 @@
     K.ring = mesh(new T.RingGeometry(1.98, 2, 90).rotateX(-Math.PI / 2), flat({ color: 0x7f93b8 }), 2, K.room); const at = []; for (let i = 0; i < 46; i++) { const a = i * 2.39996, y = ((i * 7) % 46) / 46; at.push(Math.cos(a) * (3.2 + (i % 5) * 0.5), 0.15 + y * 3.1, Math.sin(a) * (3.2 + (i % 5) * 0.5)); }
     K.dust = new T.Points(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(at, 3)), new T.PointsMaterial({ color: 0x9fb2d6, size: 0.028, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false })); K.dust.frustumCulled = false; K.dust.renderOrder = 2; K.room.add(K.dust);
     K.page = document.createElement('canvas'); K.page.width = 1024; K.page.height = 256; K.words = new T.CanvasTexture(K.page); K.words.colorSpace = T.SRGBColorSpace; K.text = mesh(new T.PlaneGeometry(0.96, 0.24), flat({ map: K.words }), 4, K.card); K.pic = mesh(new T.PlaneGeometry(1, 1), flat({}), 3, K.card); K.pic.visible = false;
-    K.bed = mesh(new T.RingGeometry(0.040, 0.0445, 60, 1, 0, Math.PI * 2), flat({ color: 0x39435a }), 3, K.card); K.way = mesh(new T.RingGeometry(0.040, 0.0445, 60, 1, Math.PI / 2, -Math.PI * 2), flat({ color: 0xdfe8fb }), 4, K.card); K.bed.position.y = K.way.position.y = -0.2; K.scene.add(K.room, K.card);
+    K.edge = mesh(new T.PlaneGeometry(0.482, 0.034), flat({ color: 0xdfe8fb }), 3, K.card); K.bed = mesh(new T.PlaneGeometry(0.476, 0.028), flat({ color: 0x0b0f1c }), 4, K.card); K.way = mesh(new T.PlaneGeometry(0.464, 0.016).translate(0.232, 0, 0), flat({ color: 0xdfe8fb }), 5, K.card); K.way.position.x = -0.232; K.edge.position.y = K.bed.position.y = K.way.position.y = -0.15; K.scene.add(K.room, K.card);
   }
   function write(a, b, plate) { const c = K.page.getContext('2d'), F = hooks.font || 'sans-serif'; c.clearRect(0, 0, 1024, 256); if (plate) { c.fillStyle = 'rgba(6, 8, 14, 0.88)'; c.beginPath(); (c.roundRect || c.rect).call(c, 4, b ? 28 : 66, 1016, b ? 206 : 124, 28); c.fill(); } c.textAlign = 'center'; c.textBaseline = 'middle'; const put = (t, y, px, col) => { c.fillStyle = col; do { c.font = px + 'px ' + F; px -= 2; } while (px > 16 && c.measureText(t).width > (plate ? 930 : 980)); c.fillText(t, 512, y); }; if (a) put(a, b ? 92 : 128, 72, '#eef3ff'); if (b) put(b, 184, 44, '#aab8d6'); K.words.needsUpdate = true; }
   function show(o) {
@@ -160,7 +164,7 @@
     else if (phase === 'sorry') { world = true; dark = 1 - Math.min(1, k / 0.45); if (!line) { line = 1; stand(f, R, -0.02); } words = Math.min(1, k / 0.4, (4 - k) / 0.5); if (k > 4) end = rest; }
     if (world && loop) loop(t, f); const P0 = phase; if (!P0) return;      // the world itself may have ended VR just now
     K.dark.visible = world && dark > 0; K.dark.material.uniforms.k.value = dark; K.room.visible = room > 0; K.ring.material.opacity = 0.30 * room; K.dust.material.opacity = 0.42 * room; K.card.visible = words > 0; K.text.material.opacity = words; K.pic.material.opacity = words;
-    K.bed.visible = K.way.visible = phase !== 'sorry'; if (K.bed.visible) { far += (P.far - far) * (1 - Math.exp(-3 * dt)); K.bed.material.opacity = K.way.material.opacity = words; K.way.geometry.setDrawRange(0, Math.round(Math.min(1, far) * 60) * 6); } if (phase === 'sorry') { K.pic.visible = false; }
+    K.edge.visible = K.bed.visible = K.way.visible = phase !== 'sorry'; if (K.bed.visible) { far += (P.far - far) * (1 - Math.exp(-4 * dt)); K.edge.material.opacity = K.bed.material.opacity = K.way.material.opacity = words; K.way.scale.x = Math.max(0.015, Math.min(1, far)); } if (phase === 'sorry') { K.pic.visible = false; }
     const keep = R.autoClear, auto = R.xr.cameraAutoUpdate, col = R.getClearColor(new T.Color()), a = R.getClearAlpha(), X = R.xr.getCamera(); R.setRenderTarget(rt); R.xr.cameraAutoUpdate = true; if (!world) { R.setScissorTest(false); R.setClearColor(0, 1); R.clear(true, true, true); } R.autoClear = false;
     if (X.near > 0 && X.far > X.near) { K.cam.near = X.near; K.cam.far = X.far; } if (!world || K.dark.visible || words > 0) R.render(K.scene, K.cam);      // also when it is all black: only a drawn scene reaches the headset, an empty clear does not
     R.setClearColor(col, a); R.autoClear = keep; R.xr.cameraAutoUpdate = auto; if (P.seen) P.seen(phase, dark, k); if (end) end();
@@ -174,6 +178,7 @@
   let H = null; const same = (a, b) => { const x = new URL(a, location.href), y = new URL(b, location.href); return x.origin === y.origin && x.pathname.replace(/index\.html$/, '') === y.pathname.replace(/index\.html$/, ''); };
   const me = { release, take, probe, fadeOut, toBlack, sorry, join, gone };
   function mine(s, h) {
+    if (s && s.window) { hooks = Object.assign({}, hooks, h); return s; }      // VR on the screen (vr-window.js): there is no headset to hand on, the next place opens as a page
     hooks = Object.assign({}, hooks, h); if (h && h.loop) loop = h.loop; if (h) P.loud(h.loud); tap(); if (cur && cur.s === s) return s;
     if (!up && !(H && H.s === s)) { H = P.hosts = { s, has: me, trail: [{ url: location.href.split('#')[0], home: true }], frame: null, next: null, busy: false }; s.addEventListener('end', ended); }
     wrap(s, false); return s;
@@ -182,8 +187,12 @@
     const h = H; if (!h) return; H = P.hosts = null; if (h.next) { drop(h.next); h.next = null; if (h.wake) h.wake('ended'); }
     if (!h.frame) { if (h.busy && hooks.again) setTimeout(() => { try { hooks.again(); } catch (e) { console.error(e); } }); return; }      // on the way out, and VR ended: this place is in use again
     const top = h.trail[h.trail.length - 1];
-    say('left VR in', top.page); const u = new URL(top.page, location.href); u.search = u.hash = ''; if (P.stay) return; try { W.top.location.href = u.href; } catch (e) { location.href = u.href; }
+    say('left VR in', top.page); const u = new URL(top.page, location.href); u.search = u.hash = ''; if (P.stay) return; home(/\/space\/$/.test(u.pathname) && ours() ? front() : u.href);      // (the sky is odaroo.co in VR: whoever takes the headset off there is on that page)
   }
+  const front = () => (navigator.onLine === false ? sky().replace(/\/space\/.*$/, '/') : P.FRONT);      // odaroo.co itself; without a line the same page beside the games, which is kept on the device
+  const ours = () => /(^|\.)odaroo\.co$/i.test(location.hostname), home = (url) => { try { W.top.location.href = url; } catch (e) { location.href = url; } };
+  // the sky stands beside the games, whichever of our hosts this page is on
+  const sky = () => location.protocol + '//' + location.host.replace(/^inkville\./, 'play.') + (/\/play\//.test(location.pathname) ? '/play' : '') + '/space/?vr&from=' + ((/([\w-]+)\/(?:index\.html)?$/.exec(location.pathname) || [])[1] || 'inkville');
   function drop(F) { try { F.kit && F.kit.gone(); } catch (e) { /* it is not there any more */ } F.kit = null; F.el.remove(); }
   // a page of a sister host: everybody who has a part in it has to say that they belong together, from the outermost page to the frame
   function sisters(u) { if (u.origin === location.origin) return true; const d = common(); if (!d || u.hostname.split('.').slice(1).join('.') !== d || u.protocol !== location.protocol || W.originAgentCluster) return false; if (family) return family === d; const F = H.frame; try { if (F && F.kit && !F.kit.join(d)) return false; } catch (e) { return false; } let round = null; try { round = parent !== W && (parent.VRPASS || parent.ODA_SPACE); } catch (e) { /* somebody else's page around ours: it takes no part */ } if (round && !(round.join && round.join(d))) return false; return join(d); }
@@ -243,7 +252,8 @@
     if (up || anew || !/^https?:$/.test(location.protocol) || !/(^|\.)(odaroo\.(co|test)|localhost)$/.test(location.hostname)) return;
     const mark = o.mark || /\bBUILD = '([\w.]+)'/, find = (t) => (mark.exec(t) || [])[1], mine = o.mine || find([...document.scripts].map((s) => (s.src ? '' : s.textContent)).join('\n')), KEY = 'vrpass.newest:' + location.pathname; if (!mine) return;
     const T = P.newer = { mine, due: '', asked: 0, n: 0 }; let pressed = 0, asking = false; for (const k of ['pointerdown', 'keydown', 'touchstart']) W.addEventListener(k, () => { pressed = Date.now(); }, { capture: true, passive: true });
-    const calm = () => { try { return !document.hidden && !cur && !H && Date.now() - pressed > 8000 && !!o.rest(); } catch (e) { return false; } };
+    P.rest = () => { try { return !cur && !H && !(W.VRWINDOW && VRWINDOW.on) && !!o.rest(); } catch (e) { return false; } };      // nobody plays here just now (js/keep.js asks as well)
+    const calm = () => !document.hidden && Date.now() - pressed > 8000 && P.rest();
     const again = () => { if (!T.due || !calm()) return; try { const [n, t] = (sessionStorage.getItem(KEY) || '').split('@'); if (n === T.due && Date.now() - t < 6e5) return; sessionStorage.setItem(KEY, T.due + '@' + Date.now()); if (!sessionStorage.getItem(KEY)) return; } catch (e) { return; } say('a newer build', T.due); location.reload(); };
     anew = async (gap) => {
       if (T.due) return again(); if (asking || document.hidden || cur || H || navigator.onLine === false || Date.now() - T.asked < gap) return; asking = true; T.asked = Date.now(); T.n++;
@@ -262,10 +272,16 @@
 
   const P = (W.VRPASS = {
     headset(fn) { if (fn) { if (worn) fn(); else heads.push(fn); } return worn; },
+    /* What a button is called on the controllers in hand. A game sees A, B, X and Y (X and Y on the left hand). The Steam Frame has all four on its RIGHT controller, where B, X and Y arrive as one and the same
+       button, B; on its left one there is a D-pad: its lower arm arrives as X, the other three as Y (Valve's page about its input, 2026-12-29). So no place may give B and Y of one hand two different things to do */
+    key: (k) => (worn && linux && { X: 'D-pad down', Y: 'D-pad' }[k]) || k,
+    FRONT: 'https://odaroo.co/', toFront(end) { const out = () => Promise.resolve().then(end).catch(() => {}).then(() => home(W.VRWINDOW && VRWINDOW.here() && /[?&]from=space\b/.test(location.search) ? sky() : front())); return P.can ? (/\/space\//.test(P.from) ? P.back() : P.open(sky(), { name: 'ODAROO.CO' })).then((ok) => ok || out()) : out(); },
     inner: !!up, passing: false, hosts: null, no: false, log: [], trips: [], far: 0, seen: null, stay: false, door, join, mine, newest, newer: null,
-    get can() { return (up ? up.door : door).can; }, get from() { return (up ? up.door : door).from; }, get way() { const f = P.from, asked = /[?&]from=arcade\b/.test(location.search); return /\/space\//.test(f) ? ['Back to the stars', '星へもどる'] : f || asked ? ['Back to the arcade', 'アーケードへもどる'] : ['To the arcade', 'アーケードへ']; },
+    get busy() { return !!(cur || H); }, get can() { return (up ? up.door : door).can; }, get from() { return (up ? up.door : door).from; }, get arcade() { const f = P.from; return /\/vrlabs\//.test(f) || (!/\/space\//.test(f) && /[?&]from=arcade\b/.test(location.search)); }, get way() { return P.arcade ? ['Back to the arcade', 'アーケードへもどる'] : ['Back to odaroo.co', 'odaroo.co へもどる']; },
+    homeward(url, old) { return P.arcade ? (P.can ? P.back({ url, name: 'VR ARCADE' }) : Promise.resolve(false)).then((ok) => ok || old(true)) : P.toFront(() => old(false)); },
     to(url) { try { return P.can && near(abs({ url }).url); } catch (e) { return false; } },
     loud(x, g) { if (g) { if (parts.get(g) !== +x && isFinite(x)) { parts.set(g, +x); glide(g, much(+x)); } return much(+x); } if (x !== undefined && +x !== dB && isFinite(x)) { dB = +x; if (cur) level(); } return much(); },
+    wake() { for (const c of tones) if (c.state === 'suspended' && (mute.get(c) || {}).want) mute.get(c).on.call(c).catch(() => {}); },      // a press that never reaches the page (vr-window.js) counts for its sound all the same
     get on() { return !!cur; }, get held() { return held; }, get phase() { return phase; },
     /* A CONTROLLER, OR A BARE HAND? `hand` alone does not tell: in a session that asked for hand tracking SteamVR also reckons the fingers round a held controller, and the source has
        both. A bare hand says so in its name (the standard wants a profile with "hand" in it); one without names is known by having no sticks. Every place asks here, so that a controller
@@ -273,7 +289,7 @@
     bare(s) { const l = (s && s.profiles) || [], g = s && s.gamepad; return l.some((n) => /(^|-)hands?(-|$)/.test(n)) || (!!(s && s.hand) && !(g && (l.length || (g.axes && g.axes.length > 1) || (g.buttons && g.buttons.length > 3)))); },
     open(url, o) { try { return (up ? up.door : door).open(abs(Object.assign({}, o, { url }))); } catch (e) { console.warn('VRPASS', e); return Promise.resolve(false); } },
     back(o) { try { return (up ? up.door : door).back(abs(o || {})); } catch (e) { console.warn('VRPASS', e); return Promise.resolve(false); } },
-    ready(h) { hooks = Object.assign({}, hooks, h); if (h && h.loop) loop = h.loop; if (h) P.loud(h.loud); if (up) { tap(); up.door.ready(me); } }, step(k) { if (up) up.door.step(me, k); }, fail() { if (up) up.door.fail(me); },
+    ready(h) { hooks = Object.assign({}, hooks, h); if (h && h.loop) loop = h.loop; if (h) P.loud(h.loud); if (up) { tap(); up.door.ready(me); } }, step(k) { if (up) up.door.step(me, k); else if (W.VRWINDOW) VRWINDOW.load(k); }, fail() { if (up) up.door.fail(me); },
     test: { announce, get state() { return { cur: !!cur, phase, held, H, jobs: jobs.size, tones: tones.size, gls: gls.size, dB, parts: [...parts].map(([g, x]) => [x, g.gain.value]), knobs: [...tones].filter((c) => c.state !== 'closed').map((c) => knobs.get(c)).filter(Boolean).map((k) => [k.g.gain.value, k.on]) }; } },
   });
   if (up && !up.door.hello(me, W)) { up = null; P.inner = false; }

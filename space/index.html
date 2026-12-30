@@ -9,6 +9,8 @@
      The front page opens this over itself in a frame of its own (ENTER VR MODE, ../index.html), so its song and the full screen go on; it also works by itself.
      Headset, hands, menu and light are the VR Arcade's, unchanged (../vrlabs/js/); everything else is in js/. Classic scripts, three.js r158, no build. See README.md. -->
 <script src="../vrlabs/js/vr-pass.js"></script>
+<script src="../vrlabs/js/keep.js"></script>
+<script>if ('serviceWorker' in navigator && !/^(www\.)?odaroo\.co$/i.test(location.hostname) && !/[?&]dev\b/.test(location.search)) addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { }); });      /* beside the games the sky is kept on the device like them; odaroo.co has no worker */</script>
 <script>try { if (navigator.xr && navigator.xr.addEventListener) navigator.xr.addEventListener('sessiongranted', function () { if (window.XRG || window.LAB && LAB.presenting && LAB.presenting()) return; XRG = navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] }); XRG.catch(function () { XRG = null; }); if (window.LAB && LAB.enterVR) LAB.enterVR(); }); } catch (e) { /* no VR here */ } window.XRG = null;</script>
 <style>
 :root { color-scheme: dark; }
@@ -75,7 +77,7 @@ body.invr #note { display: none; }
   addEventListener('unhandledrejection', function (e) { if (seen++ < 1 && !window.LAB_OK) card('THE SKY HIT A PROBLEM WHILE STARTING', say(e.reason && e.reason.message || e.reason)); });
 })();
 </script>
-<script>window.PADLINK_CFG = { hud: false };</script>
+<script>window.PADLINK_CFG = { tone: '#ffd45e', place: 'left' };</script>
 <script src="../js/padlink.js"></script>
 <script src="../vrlabs/vendor/three.min.js"></script>
 <!-- only a headset fetches these (LAB.vrKit): walking -->
@@ -95,6 +97,6 @@ body.invr #note { display: none; }
 <script src="js/eggs.js"></script>
 <script src="js/space.js"></script>
 <!-- the page notices when a newer build is out, and opens itself again while nobody is playing (../vrlabs/js/vr-pass.js). ⚠ Raise BUILD with every update that goes out -->
-<script>{ const BUILD = '1'; VRPASS.newest({ mine: BUILD, rest: () => parent === window }); }</script>
+<script>{ const BUILD = '2'; VRPASS.newest({ mine: BUILD, rest: () => parent === window }); }</script>
 </body>
 </html>

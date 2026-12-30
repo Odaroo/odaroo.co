@@ -577,7 +577,7 @@
 
 
 <!-- 2026-10-29 — every controller, mapped or not (padlink.js; ONE file, copied unchanged from play/js/). Its little drawing of a controller is OFF here since 2026-12-28 (Odaroo: "completely remove the controller"); a controller still works. -->
-<script>window.PADLINK_CFG = { hud: false, keys: function (k) { return !document.body.classList.contains('space') && (k === 'left' || k === 'right' || k === 'up' || k === 'down' || k === 'A' || k === 'START'); } };</script>
+<script>window.PADLINK_CFG = { keys: function (k) { return !document.body.classList.contains('space') && (k === 'left' || k === 'right' || k === 'up' || k === 'down' || k === 'A' || k === 'START'); } };</script>
 <script src="js/padlink.js"></script>
 <script>
 (function () {
@@ -638,12 +638,12 @@
      (Was:) THE BOTTOM SHELF: the games in the order they were made, Inkville first and Edgework last. games.json (the
      server) already lists them that way; this is the same list for a page opened with no server behind it. */
   var FALLBACK = [
-    { slug: 'musicovery', href: 'musicovery/', title: 'MUSICOVERY', tagline: 'A world that moves with the song. Cut the notes, or run and jump. No controllers needed. VR if there is a headset.', color: '#3df5d0', rating: '' },
+    { slug: 'musicovery', href: 'musicovery/', title: 'MUSICOVERY', tagline: 'A world that moves with the song. Cut the notes, run and jump, or play a whole album in one go. No controllers needed.', color: '#3df5d0', rating: '' },
     { slug: 'lusolao', href: 'lusolao/', title: 'LUSOLAO', tagline: 'A river of painted tiles, from the Atlantic to the Mekong. Turn, swap, breathe. VR and AR inside.', color: '#7fb0ff', rating: '' },
     { slug: 'inkville', href: 'inkville/', title: 'INKVILLE', tagline: 'A rubberhose rumble. Collect the acts, play the arcade, battle online.', color: '#ffd76a', rating: '' },
     { slug: 'lunatide', href: '/lunatide/', title: 'LUNATIDE', tagline: 'A dream-wind platformer under a tidal moon.', color: '#7fd4ff', rating: '' },
     { slug: 'edgework', href: 'edgework/', title: 'EDGEWORK', tagline: 'Don\'t get cut :>', color: '#e1061b', rating: '16+' },
-    { slug: 'vrlabs', href: 'vrlabs/', title: 'VR ARCADE', tagline: 'The arcade after closing time. Put on a headset and pick up a game with your own hands.', color: '#ff4d92', rating: '' },
+    { slug: 'vrlabs', href: 'vrlabs/', title: 'VR ARCADE', tagline: 'The arcade after closing time. Take a cartridge off the wall and step into its game.', color: '#ff4d92', rating: '' },
     { slug: 'chromeanimals', href: 'chromeanimals/', title: 'CHROME ANIMALS', tagline: 'A neon-noir massacre. One hit kills. Pick a mask.', color: '#ff2a6d', rating: '18+' }
   ];
   /* on the bare odaroo.co the games still open on play.odaroo.co, so a save lives in ONE place */
@@ -1126,7 +1126,7 @@
      opens, when it comes back into view, every ten minutes. Is a newer one out, it opens itself again, but never while a cartridge is held or goes in, a question or the sky is open, or
      something was touched in the last seconds; until then it waits. The games do the same (their js/vr-pass.js, newest). ⚠ Raise BUILD with every update (node tools/builds.cjs says so). ── */
   (function () {
-    var BUILD = '1', KEY = 'odaroo.arcade.newest', due = '', asked = 0, pressed = 0, busy = false;
+    var BUILD = '2', KEY = 'odaroo.arcade.newest', due = '', asked = 0, pressed = 0, busy = false;
     function again() {
       if (!due || document.hidden || booting() || held || loading || left || asking >= 0 || sky.on || Date.now() - pressed < 8000) return;
       try { var was = (sessionStorage.getItem(KEY) || '').split('@'); if (was[0] === due && Date.now() - was[1] < 6e5) return; sessionStorage.setItem(KEY, due + '@' + Date.now()); if (!sessionStorage.getItem(KEY)) return; } catch (e) { return; }

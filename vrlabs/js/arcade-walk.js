@@ -21,7 +21,7 @@
 
     // ── the sign ──
     const sign = LAB.panel(0.87, 0.0545, 1310); sign.mesh.renderOrder = 61; sign.mesh.visible = false; o.scene.add(sign.mesh);
-    const words = () => { const L = LAB.hand('left'), R = LAB.hand('right'); return !L !== !R ? 'Stick forward: choose where to stand. Sideways: turn.' : walks() ? 'Right stick: choose where to stand. Left stick: turn.' : 'Left stick: choose where to stand. Right stick: turn.'; };
+    const words = () => { const L = LAB.hand('left'), R = LAB.hand('right'); return LAB.screen.flat() ? 'Press and hold the floor to walk there.' : !L !== !R ? 'Stick forward: choose where to stand. Sideways: turn.' : walks() ? 'Right stick: choose where to stand. Left stick: turn.' : 'Left stick: choose where to stand. Right stick: turn.'; };
     const paint = () => { const t = words(); sign.drawIf(t, (c, w, h) => { c.font = '46px ' + LAB.font; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const s of ['rgba(5,4,14,.95)', o.ink || '#ffd9a0']) { c.shadowColor = s; c.shadowBlur = s[0] === 'r' ? 14 : 8; c.fillStyle = '#fff'; c.fillText(t, w / 2, h / 2, w * 0.97); } }); }; paint();
     function tell(dt) {
       const cam = LAB.camera; let hands = 0; for (const h of LAB.hands) if (h.src && !h.bare && h.src.gamepad) hands++;

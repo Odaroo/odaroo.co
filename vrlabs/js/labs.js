@@ -17,8 +17,8 @@
    LAB.go(id) fades out, swaps, fades in. The arcade itself is the experience 'hub'.
 
    THE HANDS (Odaroo: "mind-blowing"): cartoon gloves on the controllers, lying where the fist is and pointing
-   where it aims (seatHand), whose fingers close with the grip and the trigger, haptics on every touch, and LAB.Grab — pick things
-   up by reaching for them, or point at something far away, hold the grip and FLICK your wrist back
+   where it aims (seatHand), whose fingers close with the trigger (or the grip), haptics on every touch, and LAB.Grab — pick things
+   up by reaching for them, or point at something far away, hold the trigger and FLICK your wrist back
    to pull it flying into your hand. Anything an experience lists can be
    grabbed, thrown and caught.
 
@@ -303,7 +303,12 @@
       const gp = h.src && h.src.gamepad, now = h.prev; h.prev = h.buttons; h.buttons = now;      // two lists that trade places: nothing new is made
       if (h.bare && bareHand(h)) { /* read from its joints */ } else {
         for (let i = 0; i < now.length; i++) now[i] = !!gp && !!gp.buttons[i] && gp.buttons[i].pressed;
-        h.trig = gp ? val(gp, 0) : 0; h.grip01 = gp ? val(gp, 1) : 0; h.thumbOn = gp && (laid(gp, 3) || laid(gp, 4) || laid(gp, 5)) ? 1 : 0;
+        /* the TOP TRIGGER closes the whole hand and takes things (Odaroo, 2026-12-29: "make sure that it's the top trigger, not the trigger on the side… the one that grasps your fingers completely").
+           The key on the side goes on doing the same, for whoever is used to it: whatever asks for "the grip" (button 1, h.grip01) gets both */
+        h.trig = gp ? val(gp, 0) : 0; h.grip01 = gp ? Math.max(val(gp, 1), h.trig) : 0; now[1] = now[1] || now[0];
+        /* A (on the left hand X) does the same as the trigger: it chooses, takes, holds and lets go. Not in the menu, which has its own use for it, nor where it means something else (Moonrun: takesA false) */
+        if (!now[4]) h.aMine = true; else if (LAB.menu && LAB.menu.isOpen) h.aMine = false; if (now[4] && h.aMine && LAB.cur && LAB.cur.takesA !== false) { now[0] = now[1] = true; h.trig = h.grip01 = 1; }
+        h.thumbOn = gp && (laid(gp, 3) || laid(gp, 4) || laid(gp, 5)) ? 1 : 0;
         // SteamVR controllers do not always report 'xr-standard': read whichever stick pair is pushed further
         const a = gp && gp.axes; if (a && a.length) { const x0 = a[0] || 0, y0 = a[1] || 0, x1 = a[2] || 0, y1 = a[3] || 0, far = x1 * x1 + y1 * y1 >= x0 * x0 + y0 * y0; h.axes[0] = far ? x1 : x0; h.axes[1] = far ? y1 : y0; } else h.axes[0] = h.axes[1] = 0;
       }
@@ -397,8 +402,9 @@
       for (const h of hands) {
         if (!h.src) { h.away += dt; if (h.held && h.away > 0.8 && items.includes(h.held)) { h.throwV.set(0, 0, 0); G.release(h); } continue; }      // switched off, or put away: after a moment it lets go
         h.beam.visible = h.dot.visible = false;
-        if (h.held) { if (items.includes(h.held) && h.grip01 < 0.35 && !(h.trig > (h.bare ? 0.45 : 0))) G.release(h); continue; }
-        // within reach: the nearest grabbable thing glows, the grip takes it
+        if (h.held && G.opts.onPick && LAB.pressed(h, 4) && items.includes(h.held)) { const it = h.held; h.throwV.set(0, 0, 0); G.release(h); G.opts.onPick(it, h); continue; }      // A, with a cartridge in the hand: in it goes
+        if (h.held) { if (items.includes(h.held) && h.grip01 < 0.35 && !(h.bare && h.trig > 0.45)) G.release(h); continue; }
+        // within reach: the nearest grabbable thing glows, the closing hand takes it
         const by = LAB.loose ? LAB.loose.rival(h) : 9; let near = null, nd = Math.min(reach, by);      // a loose thing that lies nearer has the hand (arcade-things.js)
         for (const it of items) { if (!can(it)) continue; it.obj.getWorldPosition(_p); const d = _p.distanceTo(h.pp) - (it.r || 0.05); if (d < nd) { nd = d; near = it; } }
         const shut = LAB.pressed(h, 1) || (h.bare && LAB.pressed(h, 0)); if (shut) h.shut = clock;
@@ -419,8 +425,8 @@
         const hov = near || h.locked || far;
         if (hov !== h.hover) { if (h.hover && h.hover.onHover) h.hover.onHover(false, h); h.hover = hov; if (hov) { LAB.haptic(h, 0.15, 12); LAB.sfx('tick'); if (hov.onHover) hov.onHover(true, h); } }
         if (near && (shut || early)) { h.locked = null; take(near, h, false); continue; }
-        // pointing at something far: hold the grip to lock on, then flick the wrist back to pull it
-        if (far && LAB.pressed(h, 1)) { h.locked = far; h.lockT = h.arc.n = 0; LAB.haptic(h, 0.3, 30); }
+        // pointing at something far: close the hand to lock on, then flick the wrist back to pull it. Where the trigger CHOOSES what one points at (onPick), it does that
+        if (far && LAB.pressed(h, 1) && !(G.opts.onPick && LAB.pressed(h, 0))) { h.locked = far; h.lockT = h.arc.n = 0; LAB.haptic(h, 0.3, 30); }
         if (h.locked) {
           const it = h.locked; h.lockT += dt;
           if (!LAB.down(h, 1) || it.mode === 'held') { h.locked = null; continue; }
@@ -559,9 +565,8 @@
   LAB.nextFrame = () => new Promise((r) => ticks.push(r));
   function tick() { if (!ticks.length) return; const L = ticks; ticks = []; for (const r of L) r(); }
 
-  /* a flat screen: where the arcade's large key is (or the line that stands there without a headset); null when there is neither, and in the
-     headset. And how high its upper edge lies d metres before the eye: what floats there keeps above it */
-  LAB.bigKey = () => { const at = (id) => ($(id) ? $(id).getBoundingClientRect() : { height: 0 }), key = at('labVR'), r = key.height ? key : at('doorLine'); return r.height && !LAB.presenting() ? r : null; };
+  /* a flat screen: where the arcade's large key is; null when it is not there, and in the headset. And how high its upper edge lies d metres before the eye: what floats there keeps above it */
+  LAB.bigKey = () => { const k = $('labVR'), r = k && k.getBoundingClientRect(); return r && r.height && !LAB.presenting() ? r : null; };
   LAB.overKey = (d) => { const r = LAB.bigKey(), half = innerHeight / 2; return r ? (half - r.top) / half * d * Math.tan(camera.fov * Math.PI / 360) : -9; };
 
   /* THE WAITING ROOM between two places: black, and the outline of a cartridge that fills. The headset keeps getting pictures while
@@ -585,14 +590,23 @@
     return travel(next, now).catch((e) => { console.error(e); LAB.lastError = String(e && e.stack || e); }).then(() => { busy = false; fadeTo = 0; return true; });
   };
   // the two keys on a game's own page: back to the arcade, and into the headset again. Whoever took it off inside a game had no way back in but through the arcade
-  const keys = () => { const off = !LAB.cur || LAB.cur === limbo || LAB.cur.id === 'hub' || renderer.xr.isPresenting; for (const id of ['backBtn', 'hereVR']) { const k = $(id); if (k) k.classList.toggle('hidden', off); } };
+  const keys = () => { const off = !LAB.cur || LAB.cur === limbo || LAB.cur.id === 'hub' || renderer.xr.isPresenting; for (const id of ['backBtn', 'hereVR']) { const k = $(id); if (k) k.classList.toggle('hidden', off); } viewUp(); };
+  // the on-screen controller (js/padlink.js) stands above what lies in its corner: the nine cartridges, or the way back
+  const viewUp = () => { const hub = !LAB.cur || LAB.cur === limbo || LAB.cur.id === 'hub'; let top = innerHeight; for (const id of hub ? ['shelf'] : ['backBtn', 'hereVR']) { const r = $(id) && $(id).getBoundingClientRect(); if (r && r.height) top = Math.min(top, r.top); } document.documentElement.style.setProperty('--pv-up', Math.max(0, Math.round(innerHeight - top)) + 'px'); }; addEventListener('resize', () => setTimeout(viewUp, 60));
+  /* VR WITHOUT A HEADSET (js/vr-window.js; Odaroo, 2026-12-29: "If there's no headset, that's perfectly fine"). The arcade itself stands round the player, seen through the screen. Its three small games are three-
+     dimensional on their page already, and made for fingers, mouse and keys there: the window steps aside for them, a phone that is turned still looks round, and the arcade opens in the window again */
+  const screen = (LAB.screen = { on: false, aside: false, end: null,
+    flat: () => !!(window.VRWINDOW && VRWINDOW.on),
+    leave(next) { if (!screen.flat()) return; screen.on = screen.aside = true; document.body.classList.add('onscreen'); VRWINDOW.aside(); screen.aside = false; screen.end = VRWINDOW.tilt((y, p) => { const c = LAB.cur; if (c && c.tilt) c.tilt(y, p); else if (look.on) { look.yaw += y; look.pitch = clamp(look.pitch + p, -1.3, 1.2); } }); },
+    back() { if (screen.end) screen.end(); screen.end = null; document.body.classList.remove('onscreen'); LAB.enterVR(); },
+    off() { if (screen.aside) return; screen.on = false; document.body.classList.remove('onscreen'); if (screen.end) screen.end(); screen.end = null; } });
   async function travel(next, now) {
     const prev = LAB.cur === limbo ? null : LAB.cur;
     if (prev && !now) { fadeTo = 1; while (fadeK < 0.99) await LAB.nextFrame(); }
     fadeK = fadeTo = 1;
     if (prev) { try { prev.exit(next.id); } catch (e) { console.error(e); LAB.lastError = String(e && e.stack || e); } if (prev.ui) $(prev.ui).classList.add('hidden'); document.body.classList.remove('playing'); }      // 'playing' hides the keys: left standing by a run that was left in the headset, it took the way back from the next game's page
     if (pick.cur && pick.cur.focus) pick.cur.focus(false);
-    pick.cur = null; pick.on = false; look.yawTo = null;
+    pick.cur = null; pick.on = false; look.yawTo = null; if (next.id !== 'hub') screen.leave(next); else if (screen.on && !presenting()) screen.back();
     if (next.prepare) {
       LAB.cur = limbo; mount(limbo); limbo.t = 0; limbo.set = false; fadeK = fadeTo = 0; if (!presenting()) rig.position.set(0, 0, 0);
       try { await next.prepare(); } catch (e) { console.error(e); LAB.lastError = String(e && e.stack || e); }
@@ -672,11 +686,12 @@
   }
   LAB.pickFrame = pickFrame;
   addEventListener('keydown', (e) => {
-    if (!pickable() || e.repeat || (e.target && e.target.closest && e.target.closest('a, button') && !/^Arrow/.test(e.code))) return;
+    if (!pickable() || S.on || e.repeat || (e.target && e.target.closest && e.target.closest('a, button') && !/^Arrow/.test(e.code))) return;
     if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { LAB.pickMove(e.code === 'ArrowLeft' ? -1 : 1); e.preventDefault(); }
     else if (e.code === 'Enter' || e.code === 'NumpadEnter') { LAB.pickAct(); e.preventDefault(); }
   });
   if (window.PADLINK) PADLINK.on('press', (k) => {
+    if (S.on) { S.press(k); return; } if (k === 'START' && LAB.cur && LAB.cur.id === 'hub' && !presenting()) { S.open(); return; }
     if (!pickable()) return;
     if (k === 'left' || k === 'right') LAB.pickMove(k === 'left' ? -1 : 1);
     else if (k === 'up' || k === 'down') { look.yawTo = null; look.pitch = clamp(look.pitch + (k === 'up' ? 0.18 : -0.18), -1.3, 1.2); }
@@ -684,6 +699,18 @@
     else if (k === 'B') LAB.back();
     else if (k === 'START' && LAB.cur.start) { LAB.audioWake(); LAB.cur.start(); }
   });
+
+  /* ═══ SETTINGS OF THE PAGE — 2026-12-29: the on-screen controller and the rumble (rows of js/padlink.js), one card for the arcade and its three games. A controller walks it as well. ═══ */
+  const card = $('labSet'), S = (LAB.settings = { on: false, till: 0, busy: () => S.on || performance.now() < S.till,
+    open() { if (S.on || !card || !window.PADLINK || presenting()) return; S.on = true; card.hidden = false; S.sync = PADLINK.panel($('labSetRows'), { tone: '#ff4d92', ink: '#05040a', done: () => LAB.sfx('tick') }); S.move(0); LAB.sfx('press'); },
+    close() { if (!S.on) return; S.on = false; S.till = performance.now() + 250; card.hidden = true; if (document.activeElement) document.activeElement.blur(); LAB.sfx('back'); },
+    list: () => [...card.querySelectorAll('input, button')].filter((e) => e.offsetParent),
+    move(d) { const L = S.list(), i = L.indexOf(document.activeElement); const t = L[i < 0 ? 0 : LAB.clamp(i + d, 0, L.length - 1)]; if (t) t.focus({ preventScroll: false }); },
+    side(d) { const a = document.activeElement; if (a && a.type === 'range') { a.value = +a.value + d * 5; a.dispatchEvent(new Event('input', { bubbles: true })); } else S.move(d); },
+    press(k) { if (k === 'up' || k === 'down') S.move(k === 'up' ? -1 : 1); else if (k === 'left' || k === 'right') S.side(k === 'left' ? -1 : 1); else if (k === 'A') { const a = document.activeElement; if (a && card.contains(a)) a.click(); else S.move(0); } else if (k === 'B' || k === 'START') S.close(); } });
+  if (card) { $('labSetOk').addEventListener('click', S.close); card.addEventListener('click', (e) => { e.stopPropagation(); if (e.target === card) S.close(); }); for (const t of ['pointerdown', 'wheel', 'touchstart']) card.addEventListener(t, (e) => e.stopPropagation(), { passive: true }); addEventListener('keydown', (e) => { if (S.on && e.code === 'Escape') { e.stopImmediatePropagation(); S.close(); } }, true); }
+  /* the controller in your hands shakes with what happens on the flat screen (in a headset its own two do, LAB.haptic) */
+  LAB.rumble = (what) => { if (!presenting() && window.PADLINK && PADLINK.rumble) PADLINK.rumble.feel(what); };
 
   // the way home from anywhere, in a headset: the wrist button, or the left stick held down
   const _t = new T.Vector3(), _b = new T.Vector3();
@@ -723,6 +750,7 @@
       await renderer.xr.setSession(s);
       foot.begin(renderer.xr.getReferenceSpace(), s); s.addEventListener('end', onEnd); s.addEventListener('visibilitychange', () => { foot.seen(s.visibilityState); sleep(s.visibilityState !== 'visible'); }); try { renderer.xr.setFoveation(1); } catch (e) { /* not on this device */ } pace.begin(s);
       document.body.classList.add('invr'); aglow = 4;
+      if (screen.flat() && LAB.cur && LAB.cur !== limbo && LAB.cur.id !== 'hub') { screen.leave(LAB.cur); starting = false; return; }      // begun on a small game's own page: full screen, and the phone looks round
       keys();
       if (LAB.cur && LAB.cur.enterVR) LAB.cur.enterVR();
     } catch (e) { console.warn('VR', e); LAB.say('This browser would not start VR: ' + (e && e.message || e)); }
@@ -793,7 +821,7 @@
   }
   document.addEventListener('visibilitychange', () => { if (!renderer.xr.isPresenting) sleep(document.hidden); });
   function onEnd() {
-    sleep(document.hidden);
+    sleep(document.hidden); screen.off();
     document.body.classList.remove('invr'); for (const G of grabs) G.dropAll(); if (LAB.menu) LAB.menu.close(true); pace.end(); foot.base = null;
     for (const h of hands) { h.held = null; h.locked = null; }
     if (LAB.cur) { keys(); if (LAB.cur.exitVR) LAB.cur.exitVR(); }
@@ -806,7 +834,7 @@
   LAB.pass = { renderer, loop: frame, font: LAB.font, again() { const c = LAB.cur; if (c && c.again) c.again(); }, take(s) { LAB.pass.again(); window.XRG = Promise.resolve(s); return LAB.enterVR(); } };
   LAB.say = function (t) { const el = $('note'); if (!el) return; el.textContent = t; el.classList.add('on'); clearTimeout(LAB.say._t); LAB.say._t = setTimeout(() => el.classList.remove('on'), 4200); };
   if (navigator.xr && navigator.xr.isSessionSupported) {
-    const ask = () => navigator.xr.isSessionSupported('immersive-vr').then((ok) => { const news = !LAB.xrKnown || ok !== LAB.xrOK; LAB.xrOK = ok; LAB.xrKnown = true; document.body.classList.toggle('xrok', ok); if (ok) LAB.vrKit(); if (news && LAB.onXR) LAB.onXR(ok); }).catch(() => {});
+    const ask = () => navigator.xr.isSessionSupported('immersive-vr').then((ok) => { const news = !LAB.xrKnown || ok !== LAB.xrOK; LAB.xrOK = ok; LAB.xrKnown = true; const none = !!(window.VRWINDOW && VRWINDOW.here()); document.body.classList.toggle('xrok', ok); document.body.classList.toggle('noset', none); if (ok && !none) LAB.vrKit(); if (news && LAB.onXR) LAB.onXR(ok); }).catch(() => {});
     ask(); if (navigator.xr.addEventListener) navigator.xr.addEventListener('devicechange', ask); addEventListener('focus', () => { if (!LAB.xrOK) ask(); });      // a headset that is plugged in, or woken, after the page was opened
   }
 

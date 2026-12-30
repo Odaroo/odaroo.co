@@ -252,6 +252,7 @@
        curls [index … little finger] 0…1: a game that reads the joints of a bare hand itself says how far each finger is shut */
     const want = [0, 0, 0, 0, 0], sway = [0, 0, 0, 0, 0], wt = { rest: 1, up: 0, pinch: 0, fist: 0, side: 0, hook: 0, hold: 0 }; H.fanNow = 1;
     H.drive = function (i, dt) {
+      const nobody = !!(window.VRWINDOW && VRWINDOW.on); if (nobody !== !!H.nobody) { H.nobody = nobody; H.geo.setDrawRange(0, nobody ? 0 : Infinity); }      // VR on the screen, without a headset (vr-window.js): there are no hands to show
       const t = clamp(i.trigger || 0, 0, 1), g = clamp(i.grip || 0, 0, 1), p = clamp(i.point || 0, 0, 1) * (1 - Math.min(t, g)), o = clamp(i.open || 0, 0, 1), R = S.rest, touch = i.touch === undefined ? 1 : i.touch ? 1 : 0;
       want[0] = mix(R[1], mix(PINCH, 1, g), t); for (let k = 1; k < NF; k++) want[k] = Math.max(mix(R[k + 1], 1, g), R[k + 1] + t * (k === 1 ? .16 : .08));
       wt.pinch = t * (1 - g); wt.fist = g * Math.max(t, touch); wt.up = g * (1 - t) * (1 - touch); wt.side = wt.hook = 0; wt.rest = clamp(1 - wt.pinch - wt.fist - wt.up, 0, 1); let fan = 1 - .5 * g; if (i.curls) for (let k = 0; k < NF; k++) want[k] = i.curls[NF < 4 && k === NF - 1 ? 3 : k];
