@@ -1,7 +1,7 @@
 /* What the page does: language, the clock in Montréal, messages, the worked examples, the films, and the walk down the street. */
 (() => {
   'use strict';
-  const UPWORK = '';      // the address of the Upwork profile goes between the quotes: every button then opens it
+  const UPWORK = 'https://www.upwork.com/freelancers/~01a023feb74bdee6af';      // the address of the Upwork profile goes between the quotes: every button then opens it
   const HOURS = { from: 9, to: 17 };      // work hours in Montréal, Monday to Friday
   const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)], H = document.documentElement, Q = new URLSearchParams(location.search), calm = matchMedia('(prefers-reduced-motion: reduce)');
   H.classList.add('js');
